@@ -1,9 +1,9 @@
 // src/app/user-profile/[[...user-profile]]/page.tsx
 'use client';
 
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter, usePathname } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
 
@@ -23,8 +23,96 @@ function slugToTitle(slug: string) {
     .join(' ');
 }
 
+function formatInstagramHref(input: string) {
+  const trimmed = input.trim();
+  if (!trimmed) return '';
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const handle = trimmed.replace(/^@/, '');
+  return `https://instagram.com/${handle}`;
+}
+
+const COC_LEVELS = [
+  {
+    level: 1,
+    name: 'Bronze League',
+    badge: '🥉',
+    minXP: 0,
+    perk: 'Basic posting rights',
+    accent: 'text-amber-600 border-amber-700/50 bg-amber-950/30',
+  },
+  {
+    level: 2,
+    name: 'Silver League',
+    badge: '🥈',
+    minXP: 150,
+    perk: 'Custom profile bio styling',
+    accent: 'text-slate-300 border-slate-500/50 bg-slate-800/40',
+  },
+  {
+    level: 3,
+    name: 'Gold League',
+    badge: '🥇',
+    minXP: 1000,
+    perk: 'Priority article indexing',
+    accent: 'text-yellow-400 border-yellow-500/50 bg-yellow-950/30',
+  },
+  {
+    level: 4,
+    name: 'Crystal League',
+    badge: '💎',
+    minXP: 5000,
+    perk: 'Featured author badge',
+    accent: 'text-pink-400 border-pink-500/50 bg-pink-950/30',
+  },
+  {
+    level: 5,
+    name: 'Master League',
+    badge: '👑',
+    minXP: 25000,
+    perk: 'Monetization booster (+20% earnings)',
+    accent: 'text-purple-300 border-purple-500/50 bg-purple-950/30',
+  },
+  {
+    level: 6,
+    name: 'Champion League',
+    badge: '🏆',
+    minXP: 100000,
+    perk: 'Direct editor review status',
+    accent: 'text-orange-400 border-orange-500/50 bg-orange-950/30',
+  },
+  {
+    level: 7,
+    name: 'Titan League',
+    badge: '⚡',
+    minXP: 350000,
+    perk: 'Platform Legend status & VIP lounge',
+    accent: 'text-sky-300 border-sky-500/50 bg-sky-950/30',
+  },
+  {
+    level: 8,
+    name: 'Legend League',
+    badge: '🏅',
+    minXP: 1000000,
+    perk: '1M XP Mythic Creator status & global spotlight',
+    accent: 'text-[#b5ff42] border-[#b5ff42]/50 bg-[#1a2e05]',
+  },
+];
+
+const CELEBRATION_PARTICLES = [
+  { left: '8%', delay: '0ms', color: '#b5ff42', icon: '⚡' },
+  { left: '18%', delay: '120ms', color: '#facc15', icon: '🏆' },
+  { left: '30%', delay: '220ms', color: '#38bdf8', icon: '💎' },
+  { left: '44%', delay: '80ms', color: '#f472b6', icon: '👑' },
+  { left: '58%', delay: '180ms', color: '#b5ff42', icon: '🏅' },
+  { left: '72%', delay: '260ms', color: '#fb923c', icon: '🔥' },
+  { left: '84%', delay: '140ms', color: '#a78bfa', icon: '🥇' },
+  { left: '92%', delay: '40ms', color: '#b5ff42', icon: '🎉' },
+];
+
 export default function UserProfilePage() {
   const { user, isLoaded } = useUser();
+  const router = useRouter();
+  const pathname = usePathname();
   const params = useParams<{ 'user-profile'?: string[] }>();
 
   const routeSlug = useMemo(() => {
@@ -69,13 +157,21 @@ export default function UserProfilePage() {
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const [activeTab, setActiveTab] = useState<'articles' | 'saved'>('articles');
 
-  // Custom Message Link State
-  const [messageInstaLink, setMessageInstaLink] = useState('https://instagram.com/krishna_writer');
-  const [isEditingMessageLink, setIsEditingMessageLink] = useState(false);
-  const [tempMessageLink, setTempMessageLink] = useState('https://instagram.com/krishna_writer');
+  // Message Contact Box (Email + Instagram)
+  const [contactEmail, setContactEmail] = useState('');
+  const [instagramUrl, setInstagramUrl] = useState('');
+  const [showMessagePopover, setShowMessagePopover] = useState(false);
+  const [isEditingContact, setIsEditingContact] = useState(false);
+  const [tempEmail, setTempEmail] = useState('');
+  const [tempInstagram, setTempInstagram] = useState('');
+  const [isSavingContact, setIsSavingContact] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
 
   // "Which Fan Are You?" State
-  const [fandom, setFandom] = useState<{ name: string; emoji: string } | null>({ name: 'Anime', emoji: '🍥' });
+  const [fandom, setFandom] = useState<{ name: string; emoji: string } | null>({
+    name: 'Anime',
+    emoji: '🍥',
+  });
   const [isChoosingFandom, setIsChoosingFandom] = useState(false);
 
   const fandomOptions = [
@@ -85,34 +181,43 @@ export default function UserProfilePage() {
     { name: 'Anime', emoji: '🍥' },
   ];
 
-  // Followers / Following Live State
-  const [followersCount, setFollowersCount] = useState(342);
-  const [followingCount, setFollowingCount] = useState(128);
+  // Live Followers / Following State from Neon
+  const [followersCount, setFollowersCount] = useState(0);
+  const [followingCount, setFollowingCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
-
-  // Modals for listing Followers and Following
+  const [isTogglingFollow, setIsTogglingFollow] = useState(false);
+  const [followersList, setFollowersList] = useState<any[]>([]);
+  const [followingList, setFollowingList] = useState<any[]>([]);
   const [showFollowersModal, setShowFollowersModal] = useState(false);
   const [showFollowingModal, setShowFollowingModal] = useState(false);
-  const [followersList, setFollowersList] = useState<any[]>([
-    { id: 1, name: 'Alex Rivera', handle: '@alex_comics', avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=100' },
-    { id: 2, name: 'Sarah Chen', handle: '@schen_art', avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?w=100' },
-  ]);
-  const [followingList, setFollowingList] = useState<any[]>([
-    { id: 1, name: 'Marvel Insider', handle: '@marvel_insider', avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=100' },
-  ]);
 
   // Live database states
   const [writtenArticles, setWrittenArticles] = useState<any[]>([]);
   const [savedArticles, setSavedArticles] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isLoadingSaved, setIsLoadingSaved] = useState(false);
 
-  // Helper to save profile fields to Neon via /api/profiles/[slug]
+  // Celebration banner state when level increases
+  const [celebrationLevel, setCelebrationLevel] = useState<(typeof COC_LEVELS)[number] | null>(
+    null
+  );
+  const hasInitializedLevelRef = useRef(false);
+  const prevLevelRef = useRef(1);
+
+  useEffect(() => {
+    hasInitializedLevelRef.current = false;
+    prevLevelRef.current = 1;
+    setCelebrationLevel(null);
+  }, [targetSlug]);
+
   async function persistProfile(payload: {
     displayName?: string | null;
     bio?: string | null;
     fandom?: string | null;
     avatarUrl?: string | null;
     coverUrl?: string | null;
+    contactEmail?: string | null;
+    instagramUrl?: string | null;
   }) {
     if (!targetSlug) return;
     try {
@@ -126,7 +231,6 @@ export default function UserProfilePage() {
     }
   }
 
-  // Helper to upload image file to /api/upload and return public URL
   async function uploadImageFile(file: File): Promise<string | null> {
     const formData = new FormData();
     formData.append('file', file);
@@ -141,7 +245,7 @@ export default function UserProfilePage() {
     return data.url || data.fileUrl || data.imageUrl || null;
   }
 
-  // Load public profile (avatarUrl, coverUrl, bio, fandom, displayName) for everyone (logged in or out)
+  // Load public profile + live followers/following + contact info
   useEffect(() => {
     let active = true;
     const fallbackName = (isOwner && loggedInName) || slugToTitle(targetSlug) || 'Krishna Nand';
@@ -166,25 +270,32 @@ export default function UserProfilePage() {
           setTempName(fallbackName);
         }
 
-        if (data.bio) {
+        if (data.bio !== null && data.bio !== undefined) {
           setBio(data.bio);
         }
+
         if (data.fandom) {
           const matched = fandomOptions.find(
             (opt) => opt.name.toLowerCase() === String(data.fandom).toLowerCase()
           );
-          if (matched) {
-            setFandom(matched);
-          } else {
-            setFandom({ name: data.fandom, emoji: '🍥' });
-          }
+          setFandom(matched || { name: data.fandom, emoji: '🍥' });
         }
-        if (data.avatarUrl) {
-          setProfileAvatarUrl(data.avatarUrl);
-        }
-        if (data.coverUrl) {
-          setProfileCoverUrl(data.coverUrl);
-        }
+
+        if (data.avatarUrl) setProfileAvatarUrl(data.avatarUrl);
+        if (data.coverUrl) setProfileCoverUrl(data.coverUrl);
+
+        const loadedEmail = data.contactEmail || '';
+        const loadedInsta = data.instagramUrl || '';
+        setContactEmail(loadedEmail);
+        setInstagramUrl(loadedInsta);
+        setTempEmail(loadedEmail);
+        setTempInstagram(loadedInsta);
+
+        setFollowersCount(Number(data.followersCount ?? 0));
+        setFollowingCount(Number(data.followingCount ?? 0));
+        setIsFollowing(Boolean(data.isFollowing));
+        setFollowersList(Array.isArray(data.followers) ? data.followers : []);
+        setFollowingList(Array.isArray(data.following) ? data.following : []);
       } catch (err) {
         console.error('Failed to load profile:', err);
       }
@@ -200,7 +311,7 @@ export default function UserProfilePage() {
   useEffect(() => {
     async function fetchUserData() {
       try {
-        const postsRes = await fetch('/api/posts');
+        const postsRes = await fetch('/api/posts', { cache: 'no-store' });
         if (postsRes.ok) {
           const data = await postsRes.json();
           const allPosts = Array.isArray(data) ? data : data.posts || [];
@@ -220,25 +331,110 @@ export default function UserProfilePage() {
     fetchUserData();
   }, [targetSlug]);
 
-  // Gamification & Custom Ranks System
-  const points = 1450;
+  // Fetch saved articles from Neon via /api/saved-posts
+  useEffect(() => {
+    let active = true;
 
-  const levels = [
-    { level: 1, name: 'Newbie', minXP: 0, perk: 'Basic posting rights' },
-    { level: 2, name: 'Expert', minXP: 500, perk: 'Custom profile bio styling' },
-    { level: 3, name: 'Scholar', minXP: 1200, perk: 'Priority article indexing' },
-    { level: 4, name: 'Master', minXP: 2500, perk: 'Featured author badge' },
-    { level: 5, name: 'Grandmaster', minXP: 5000, perk: 'Monetization booster (+20% earnings)' },
-    { level: 6, name: 'Legendary Grandmaster', minXP: 10000, perk: 'Direct editor review status' },
-    { level: 7, name: 'Ace', minXP: 20000, perk: 'Platform Legend status & VIP lounge' },
-  ];
+    async function fetchSavedArticles() {
+      if (!isLoaded) return;
+      if (!user) {
+        if (active) setSavedArticles([]);
+        return;
+      }
 
-  const currentLevelObj = levels.slice().reverse().find((l) => points >= l.minXP) || levels[0];
-  const nextLevelObj = levels.find((l) => l.level === currentLevelObj.level + 1);
+      setIsLoadingSaved(true);
+      try {
+        const res = await fetch('/api/saved-posts', { cache: 'no-store' });
+        if (res.ok && active) {
+          const data = await res.json();
+          setSavedArticles(Array.isArray(data) ? data : data.posts || []);
+        }
+      } catch (error) {
+        console.error('Failed to fetch saved articles:', error);
+      } finally {
+        if (active) setIsLoadingSaved(false);
+      }
+    }
+
+    fetchSavedArticles();
+    return () => {
+      active = false;
+    };
+  }, [user, isLoaded, activeTab]);
+
+  const handleRemoveSavedArticle = async (postId: number | string) => {
+    setSavedArticles((prev) => prev.filter((a) => a.id !== postId));
+    try {
+      await fetch(`/api/saved-posts?postId=${encodeURIComponent(String(postId))}`, {
+        method: 'DELETE',
+      });
+    } catch (err) {
+      console.error('Failed to remove saved article:', err);
+    }
+  };
+
+  // Synced totals across articles: views and likes
+  const totalViews = useMemo(() => {
+    return writtenArticles.reduce(
+      (sum, art) => sum + Number(art.views_count ?? art.views ?? 0),
+      0
+    );
+  }, [writtenArticles]);
+
+  const totalLikes = useMemo(() => {
+    return writtenArticles.reduce(
+      (sum, art) => sum + Number(art.likes_count ?? art.likes ?? 0),
+      0
+    );
+  }, [writtenArticles]);
+
+  // XP formula: 1 follow = 5 XP, 1 view = 1 XP, 1 like = 2 XP, 1 article = 25 XP
+  const followXP = followersCount * 5;
+  const viewXP = totalViews * 1;
+  const likeXP = totalLikes * 2;
+  const articleXP = writtenArticles.length * 25;
+  const points = followXP + viewXP + likeXP + articleXP;
+
+  const currentLevelObj =
+    COC_LEVELS.slice()
+      .reverse()
+      .find((l) => points >= l.minXP) || COC_LEVELS[0];
+  const nextLevelObj = COC_LEVELS.find((l) => l.level === currentLevelObj.level + 1);
 
   const progressPercent = nextLevelObj
-    ? Math.min(100, Math.floor(((points - currentLevelObj.minXP) / (nextLevelObj.minXP - currentLevelObj.minXP)) * 100))
+    ? Math.min(
+        100,
+        Math.max(
+          0,
+          Math.floor(
+            ((points - currentLevelObj.minXP) / (nextLevelObj.minXP - currentLevelObj.minXP)) *
+              100
+          )
+        )
+      )
     : 100;
+
+  // Trigger celebration animation automatically when level increases after load
+  useEffect(() => {
+    if (isLoading) return;
+
+    if (!hasInitializedLevelRef.current) {
+      hasInitializedLevelRef.current = true;
+      prevLevelRef.current = currentLevelObj.level;
+      return;
+    }
+
+    if (currentLevelObj.level > prevLevelRef.current) {
+      setCelebrationLevel(currentLevelObj);
+      const timer = setTimeout(() => {
+        setCelebrationLevel(null);
+      }, 5000);
+      prevLevelRef.current = currentLevelObj.level;
+      return () => clearTimeout(timer);
+    }
+
+    prevLevelRef.current = currentLevelObj.level;
+  }, [currentLevelObj, isLoading]);
 
   const handleAvatarUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     if (!isOwner) return;
@@ -300,27 +496,167 @@ export default function UserProfilePage() {
     await persistProfile({ bio });
   };
 
-  const handleSaveMessageLink = () => {
-    setMessageInstaLink(tempMessageLink.trim());
-    setIsEditingMessageLink(false);
+  const handleSaveContactInfo = async () => {
+    if (!isOwner || isSavingContact) return;
+    setIsSavingContact(true);
+    const cleanedEmail = tempEmail.trim();
+    const cleanedInsta = tempInstagram.trim();
+
+    try {
+      setContactEmail(cleanedEmail);
+      setInstagramUrl(cleanedInsta);
+      await persistProfile({
+        contactEmail: cleanedEmail,
+        instagramUrl: cleanedInsta,
+      });
+      setIsEditingContact(false);
+    } finally {
+      setIsSavingContact(false);
+    }
   };
 
-  const handleFollowToggle = () => {
-    if (isFollowing) {
-      setIsFollowing(false);
-      setFollowersCount((prev) => prev - 1);
-    } else {
-      setIsFollowing(true);
-      setFollowersCount((prev) => prev + 1);
+  const handleFollowToggle = async () => {
+    if (!isLoaded) return;
+    if (!user) {
+      const returnUrl = encodeURIComponent(pathname || `/user-profile/${targetSlug}`);
+      router.push(`/sign-in?redirect_url=${returnUrl}`);
+      return;
+    }
+    if (isOwner || isTogglingFollow) return;
+
+    setIsTogglingFollow(true);
+    const prevFollowing = isFollowing;
+    const prevCount = followersCount;
+
+    setIsFollowing(!prevFollowing);
+    setFollowersCount((c) => Math.max(0, c + (prevFollowing ? -1 : 1)));
+
+    try {
+      const res = await fetch(`/api/profiles/${encodeURIComponent(targetSlug)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'follow' }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setIsFollowing(Boolean(data.isFollowing));
+        if (typeof data.followersCount === 'number') {
+          setFollowersCount(data.followersCount);
+        }
+        if (Array.isArray(data.followers)) {
+          setFollowersList(data.followers);
+        }
+      } else {
+        setIsFollowing(prevFollowing);
+        setFollowersCount(prevCount);
+      }
+    } catch (err) {
+      console.error('Follow toggle error:', err);
+      setIsFollowing(prevFollowing);
+      setFollowersCount(prevCount);
+    } finally {
+      setIsTogglingFollow(false);
+    }
+  };
+
+  const handleCopyEmail = async () => {
+    if (!contactEmail) return;
+    try {
+      await navigator.clipboard.writeText(contactEmail);
+      setCopiedEmail(true);
+      setTimeout(() => setCopiedEmail(false), 2000);
+    } catch {
+      // Fallback ignored
     }
   };
 
   const resolvedCoverSrc = profileCoverUrl || coverPhoto;
   const resolvedAvatarSrc = profileAvatarUrl || (isOwner ? user?.imageUrl : null);
+  const resolvedInstaHref = formatInstagramHref(instagramUrl);
 
   return (
-    <div className="min-h-screen bg-black text-white pb-16">
-      {/* Cover Photo (visible to everyone, including logged-out visitors) */}
+    <div className="min-h-screen bg-black text-white pb-16 relative overflow-x-clip">
+      <style jsx global>{`
+        @keyframes cocBurstUp {
+          0% {
+            transform: translateY(24px) scale(0.5) rotate(0deg);
+            opacity: 0;
+          }
+          25% {
+            opacity: 1;
+          }
+          100% {
+            transform: translateY(-190px) scale(1.25) rotate(24deg);
+            opacity: 0;
+          }
+        }
+        @keyframes cocBadgePop {
+          0% {
+            transform: scale(0.75);
+          }
+          50% {
+            transform: scale(1.12);
+          }
+          100% {
+            transform: scale(1);
+          }
+        }
+        .coc-particle {
+          animation: cocBurstUp 1.8s ease-out infinite;
+        }
+        .coc-badge-pop {
+          animation: cocBadgePop 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+      `}</style>
+
+      {/* Level-Up Celebration Banner */}
+      {celebrationLevel && (
+        <div className="fixed top-6 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-lg pointer-events-auto">
+          <div className="relative overflow-hidden rounded-2xl border-2 border-[#b5ff42] bg-zinc-950/95 p-5 shadow-[0_0_50px_rgba(181,255,66,0.35)]">
+            <div className="pointer-events-none absolute inset-0 overflow-hidden">
+              {CELEBRATION_PARTICLES.map((p, idx) => (
+                <span
+                  key={idx}
+                  style={{
+                    left: p.left,
+                    animationDelay: p.delay,
+                    color: p.color,
+                  }}
+                  className="coc-particle absolute bottom-0 text-base select-none"
+                >
+                  {p.icon}
+                </span>
+              ))}
+            </div>
+
+            <div className="relative z-10 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="coc-badge-pop w-14 h-14 rounded-2xl bg-[#1a2e05] border border-[#b5ff42] flex items-center justify-center text-3xl shadow-inner">
+                  {celebrationLevel.badge}
+                </div>
+                <div>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-[#b5ff42]">
+                    🎉 Level Up! Tier {celebrationLevel.level} Unlocked
+                  </p>
+                  <h4 className="text-lg font-black text-white">{celebrationLevel.name}</h4>
+                  <p className="text-xs text-zinc-300">Perk: {celebrationLevel.perk}</p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setCelebrationLevel(null)}
+                className="text-zinc-400 hover:text-white text-xs font-bold px-2 py-1 cursor-pointer"
+              >
+                ✕
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Cover Photo */}
       <div className="relative h-48 md:h-64 w-full bg-zinc-900 border-b border-zinc-800 overflow-hidden">
         {resolvedCoverSrc ? (
           <Image src={resolvedCoverSrc} alt="Cover" fill unoptimized className="object-cover" />
@@ -358,6 +694,7 @@ export default function UserProfilePage() {
               </label>
             )}
           </div>
+
           <div className="flex-1">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
@@ -406,84 +743,206 @@ export default function UserProfilePage() {
                 </div>
               </div>
 
-              {/* Interactive Follower & Following Stats */}
+              {/* Live Follower & Following Stats + Follow & Message Boxes */}
               <div className="flex items-center gap-4 justify-center md:justify-end">
                 <button
                   onClick={() => setShowFollowersModal(true)}
                   className="text-center cursor-pointer hover:opacity-80 transition group"
                 >
-                  <span className="block text-sm font-black text-white group-hover:text-[#b5ff42]">{followersCount}</span>
-                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Followers</span>
+                  <span className="block text-sm font-black text-white group-hover:text-[#b5ff42]">
+                    {followersCount}
+                  </span>
+                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">
+                    Followers
+                  </span>
                 </button>
+
                 <button
                   onClick={() => setShowFollowingModal(true)}
                   className="text-center cursor-pointer hover:opacity-80 transition group"
                 >
-                  <span className="block text-sm font-black text-white group-hover:text-[#b5ff42]">{followingCount}</span>
-                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">Following</span>
+                  <span className="block text-sm font-black text-white group-hover:text-[#b5ff42]">
+                    {followingCount}
+                  </span>
+                  <span className="text-[10px] text-zinc-400 uppercase tracking-wider">
+                    Following
+                  </span>
                 </button>
-                <div className="flex items-center gap-2 pl-2">
-                  <button
-                    onClick={handleFollowToggle}
-                    className={`px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
-                      isFollowing
-                        ? 'bg-zinc-800 text-white hover:bg-zinc-700 border border-zinc-700'
-                        : 'bg-[#b5ff42] text-black hover:bg-[#a2ef2d]'
-                    }`}
-                  >
-                    {isFollowing ? 'Following' : 'Follow'}
-                  </button>
 
-                  <div className="relative flex items-center">
-                    <a
-                      href={messageInstaLink}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:border-[#b5ff42]/50 text-white px-3 py-2 rounded-l-lg text-xs font-bold transition cursor-pointer"
+                <div className="flex items-center gap-2 pl-2">
+                  {!isOwner && (
+                    <button
+                      onClick={handleFollowToggle}
+                      disabled={isTogglingFollow}
+                      className={`px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer ${
+                        isFollowing
+                          ? 'bg-zinc-800 text-white hover:bg-zinc-700 border border-zinc-700'
+                          : 'bg-[#b5ff42] text-black hover:bg-[#a2ef2d]'
+                      }`}
                     >
-                      <svg className="w-3.5 h-3.5 fill-current text-[#b5ff42]" viewBox="0 0 24 24">
-                        <path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z" />
-                      </svg>
-                      Message
-                    </a>
+                      {isFollowing ? 'Following' : 'Follow'}
+                    </button>
+                  )}
+
+                  {/* Message Button & Contact Popover (2 Boxes: Email + Instagram) */}
+                  <div className="relative flex items-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMessagePopover((prev) => !prev);
+                        setIsEditingContact(false);
+                      }}
+                      className={`inline-flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:border-[#b5ff42]/50 text-white px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                        isOwner ? 'rounded-l-lg' : 'rounded-lg'
+                      }`}
+                    >
+                      <span className="text-[#b5ff42]">✉️</span>
+                      <span>Message</span>
+                    </button>
 
                     {isOwner && (
                       <button
+                        type="button"
                         onClick={() => {
-                          setTempMessageLink(messageInstaLink);
-                          setIsEditingMessageLink(!isEditingMessageLink);
+                          setTempEmail(contactEmail);
+                          setTempInstagram(instagramUrl);
+                          setIsEditingContact(true);
+                          setShowMessagePopover(true);
                         }}
-                        title="Edit Message Link"
-                        className="bg-zinc-900 border-t border-b border-r border-zinc-800 hover:border-[#b5ff42]/50 text-zinc-400 hover:text-[#b5ff42] px-2 py-2 rounded-r-lg text-xs transition cursor-pointer flex items-center justify-center h-full"
+                        title="Edit Contact Info"
+                        className="bg-zinc-900 border-t border-b border-r border-zinc-800 hover:border-[#b5ff42]/50 text-zinc-400 hover:text-[#b5ff42] px-2.5 py-2 rounded-r-lg text-xs transition cursor-pointer flex items-center justify-center h-full"
                       >
                         ✏️
                       </button>
                     )}
 
-                    {isEditingMessageLink && isOwner && (
-                      <div className="absolute right-0 top-12 z-50 bg-zinc-900 border border-zinc-800 p-3 rounded-lg shadow-2xl w-72 text-left space-y-2 animate-in fade-in zoom-in duration-200">
-                        <p className="text-xs font-bold text-[#b5ff42] uppercase">Edit Message Instagram Link</p>
-                        <input
-                          type="text"
-                          value={tempMessageLink}
-                          onChange={(e) => setTempMessageLink(e.target.value)}
-                          placeholder="https://instagram.com/your_username"
-                          className="w-full bg-black border border-zinc-800 rounded px-2 py-1.5 text-xs text-white focus:outline-none focus:border-[#b5ff42]"
-                        />
-                        <div className="flex gap-2 pt-1">
+                    {showMessagePopover && (
+                      <div className="absolute right-0 top-12 z-50 bg-zinc-950 border border-zinc-800 p-4 rounded-2xl shadow-2xl w-80 text-left space-y-3">
+                        <div className="flex items-center justify-between border-b border-zinc-800 pb-2">
+                          <p className="text-xs font-extrabold text-[#b5ff42] uppercase tracking-wider">
+                            {isEditingContact ? 'Edit Contact Details' : `Connect with ${displayName}`}
+                          </p>
                           <button
-                            onClick={handleSaveMessageLink}
-                            className="bg-[#b5ff42] text-black text-xs font-bold px-3 py-1 rounded cursor-pointer hover:bg-[#a2ef2d]"
+                            type="button"
+                            onClick={() => {
+                              setShowMessagePopover(false);
+                              setIsEditingContact(false);
+                            }}
+                            className="text-zinc-400 hover:text-white text-xs font-bold cursor-pointer"
                           >
-                            Save
-                          </button>
-                          <button
-                            onClick={() => setIsEditingMessageLink(false)}
-                            className="text-zinc-400 text-xs hover:text-white px-2 py-1 cursor-pointer"
-                          >
-                            Cancel
+                            ✕
                           </button>
                         </div>
+
+                        {isEditingContact && isOwner ? (
+                          <div className="space-y-3">
+                            <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 space-y-1.5">
+                              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                Email Address
+                              </label>
+                              <input
+                                type="email"
+                                value={tempEmail}
+                                onChange={(e) => setTempEmail(e.target.value)}
+                                placeholder="you@example.com"
+                                className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#b5ff42]"
+                              />
+                            </div>
+
+                            <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-3 space-y-1.5">
+                              <label className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 block">
+                                Instagram Handle or URL
+                              </label>
+                              <input
+                                type="text"
+                                value={tempInstagram}
+                                onChange={(e) => setTempInstagram(e.target.value)}
+                                placeholder="@krishna_writer or https://instagram.com/..."
+                                className="w-full bg-black border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#b5ff42]"
+                              />
+                            </div>
+
+                            <div className="flex justify-end gap-2 pt-1">
+                              <button
+                                type="button"
+                                onClick={() => setIsEditingContact(false)}
+                                className="text-zinc-400 text-xs hover:text-white px-2.5 py-1.5 cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={handleSaveContactInfo}
+                                disabled={isSavingContact}
+                                className="bg-[#b5ff42] text-black text-xs font-bold px-3.5 py-1.5 rounded-lg cursor-pointer hover:bg-[#a2ef2d]"
+                              >
+                                {isSavingContact ? 'Saving...' : 'Save Contact'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="space-y-2.5">
+                            <div className="bg-zinc-900 border border-zinc-800 hover:border-[#b5ff42]/40 rounded-xl p-3 transition">
+                              <div className="flex items-center justify-between mb-1">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#b5ff42]">
+                                  Email
+                                </span>
+                                {contactEmail && (
+                                  <button
+                                    type="button"
+                                    onClick={handleCopyEmail}
+                                    className="text-[10px] text-zinc-400 hover:text-white cursor-pointer"
+                                  >
+                                    {copiedEmail ? 'Copied!' : 'Copy'}
+                                  </button>
+                                )}
+                              </div>
+                              {contactEmail ? (
+                                <a
+                                  href={`mailto:${contactEmail}`}
+                                  className="text-xs font-semibold text-white hover:text-[#b5ff42] break-all block"
+                                >
+                                  {contactEmail}
+                                </a>
+                              ) : (
+                                <p className="text-xs text-zinc-500">No email added yet.</p>
+                              )}
+                            </div>
+
+                            <div className="bg-zinc-900 border border-zinc-800 hover:border-[#b5ff42]/40 rounded-xl p-3 transition">
+                              <span className="text-[10px] font-bold uppercase tracking-wider text-[#b5ff42] block mb-1">
+                                Instagram
+                              </span>
+                              {resolvedInstaHref ? (
+                                <a
+                                  href={resolvedInstaHref}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-white hover:text-[#b5ff42] break-all"
+                                >
+                                  <span>📸</span>
+                                  <span>{instagramUrl}</span>
+                                </a>
+                              ) : (
+                                <p className="text-xs text-zinc-500">No Instagram added yet.</p>
+                              )}
+                            </div>
+
+                            {isOwner && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setTempEmail(contactEmail);
+                                  setTempInstagram(instagramUrl);
+                                  setIsEditingContact(true);
+                                }}
+                                className="w-full text-center bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[#b5ff42] text-xs font-bold py-2 rounded-lg transition cursor-pointer"
+                              >
+                                Edit Contact Links
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
@@ -493,27 +952,38 @@ export default function UserProfilePage() {
 
             {/* Badges & Fandom Row */}
             <div className="flex flex-wrap items-center gap-2 mt-3 relative">
-              <div className="inline-flex items-center gap-2 px-3 py-1 bg-[#1a2e05] border border-[#b5ff42]/40 rounded-full text-[#b5ff42] text-xs font-bold">
-                <span>🏆</span> Rank: {currentLevelObj.name}
+              <div
+                className={`coc-badge-pop inline-flex items-center gap-2 px-3 py-1 border rounded-full text-xs font-bold ${currentLevelObj.accent}`}
+              >
+                <span>{currentLevelObj.badge}</span>
+                <span>
+                  Lv.{currentLevelObj.level} • {currentLevelObj.name}
+                </span>
               </div>
 
               <div className="relative">
                 <button
                   onClick={() => isOwner && setIsChoosingFandom(!isChoosingFandom)}
                   className={`inline-flex items-center gap-2 px-3 py-1 bg-zinc-900 border border-zinc-800 rounded-full text-zinc-200 text-xs font-bold transition duration-300 shadow-md group ${
-                    isOwner ? 'hover:border-[#b5ff42] hover:text-white transform hover:scale-105 active:scale-95 cursor-pointer' : 'cursor-default'
+                    isOwner
+                      ? 'hover:border-[#b5ff42] hover:text-white transform hover:scale-105 active:scale-95 cursor-pointer'
+                      : 'cursor-default'
                   }`}
                 >
                   <span className="animate-bounce">{fandom ? fandom.emoji : '🎯'}</span>
                   <span>{fandom ? `Fan of: ${fandom.name}` : 'Which Fan Are You?'}</span>
                   {isOwner && (
-                    <span className="text-[10px] text-[#b5ff42] group-hover:rotate-180 transition-transform duration-300">▼</span>
+                    <span className="text-[10px] text-[#b5ff42] group-hover:rotate-180 transition-transform duration-300">
+                      ▼
+                    </span>
                   )}
                 </button>
 
                 {isChoosingFandom && isOwner && (
-                  <div className="absolute left-0 md:left-auto md:right-0 top-10 z-50 bg-zinc-900 border border-zinc-800 p-3 rounded-xl shadow-2xl w-56 text-left space-y-1.5 animate-in fade-in slide-in-from-top-2 duration-300">
-                    <p className="text-[10px] font-extrabold uppercase text-[#b5ff42] tracking-wider px-2 pb-1">Select Your Fandom</p>
+                  <div className="absolute left-0 md:left-auto md:right-0 top-10 z-50 bg-zinc-900 border border-zinc-800 p-3 rounded-xl shadow-2xl w-56 text-left space-y-1.5">
+                    <p className="text-[10px] font-extrabold uppercase text-[#b5ff42] tracking-wider px-2 pb-1">
+                      Select Your Fandom
+                    </p>
                     {fandomOptions.map((opt) => (
                       <button
                         key={opt.name}
@@ -530,7 +1000,9 @@ export default function UserProfilePage() {
                       >
                         <span className="text-base">{opt.emoji}</span>
                         <span>{opt.name}</span>
-                        {fandom?.name === opt.name && <span className="ml-auto text-[#b5ff42] text-[10px]">✓</span>}
+                        {fandom?.name === opt.name && (
+                          <span className="ml-auto text-[#b5ff42] text-[10px]">✓</span>
+                        )}
                       </button>
                     ))}
                   </div>
@@ -546,7 +1018,9 @@ export default function UserProfilePage() {
         {/* Left Column */}
         <div className="space-y-6">
           <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 shadow-lg">
-            <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-3">Bio</h2>
+            <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-3">
+              Bio
+            </h2>
             {isOwner ? (
               <textarea
                 value={bio}
@@ -559,28 +1033,95 @@ export default function UserProfilePage() {
             )}
           </div>
 
-          <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 shadow-lg">
-            <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-4">Battle Pass Rank</h2>
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-sm text-zinc-300">Total XP</span>
-              <span className="text-lg font-black text-[#b5ff42]">{points} XP</span>
+          {/* Automatic Clash of Clans XP & League Card */}
+          <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 shadow-lg space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider">
+                League &amp; XP
+              </h2>
+              <span className="text-xs font-bold text-zinc-400">
+                {currentLevelObj.badge} {currentLevelObj.name}
+              </span>
             </div>
 
-            <div className="space-y-1 mb-4">
+            <div className="flex justify-between items-center">
+              <span className="text-sm text-zinc-300">Total XP</span>
+              <span className="text-lg font-black text-[#b5ff42]">
+                {points.toLocaleString()} XP
+              </span>
+            </div>
+
+            {/* Synced Stats & XP Breakdown */}
+            <div className="bg-black/60 border border-zinc-900 rounded-lg p-3 space-y-1.5 text-xs">
+              <div className="flex justify-between text-zinc-400">
+                <span>Followers ({followersCount.toLocaleString()} × 5 XP)</span>
+                <span className="text-white font-semibold">+{followXP.toLocaleString()} XP</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Views ({totalViews.toLocaleString()} × 1 XP)</span>
+                <span className="text-white font-semibold">+{viewXP.toLocaleString()} XP</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Likes ({totalLikes.toLocaleString()} × 2 XP)</span>
+                <span className="text-white font-semibold">+{likeXP.toLocaleString()} XP</span>
+              </div>
+              <div className="flex justify-between text-zinc-400">
+                <span>Articles ({writtenArticles.length.toLocaleString()} × 25 XP)</span>
+                <span className="text-white font-semibold">+{articleXP.toLocaleString()} XP</span>
+              </div>
+            </div>
+
+            <div className="space-y-1">
               <div className="flex justify-between text-xs text-zinc-400">
-                <span>{currentLevelObj.name}</span>
-                <span>{nextLevelObj ? nextLevelObj.name : 'Max Tier'}</span>
+                <span>
+                  {currentLevelObj.badge} {currentLevelObj.name}
+                </span>
+                <span>
+                  {nextLevelObj ? `${nextLevelObj.badge} ${nextLevelObj.name}` : 'Max League'}
+                </span>
               </div>
               <div className="w-full bg-zinc-800 h-2.5 rounded-full overflow-hidden">
-                <div className="bg-[#b5ff42] h-full rounded-full transition-all duration-500" style={{ width: `${progressPercent}%` }}></div>
+                <div
+                  className="bg-[#b5ff42] h-full rounded-full transition-all duration-500"
+                  style={{ width: `${progressPercent}%` }}
+                ></div>
               </div>
               <p className="text-[11px] text-zinc-500 text-right mt-1">
-                {nextLevelObj ? `${nextLevelObj.minXP - points} XP to ${nextLevelObj.name}` : 'Max Level Reached!'}
+                {nextLevelObj
+                  ? `${Math.max(0, nextLevelObj.minXP - points).toLocaleString()} XP to ${nextLevelObj.name}`
+                  : '1,000,000 XP Legend Reached!'}
               </p>
             </div>
 
+            {/* 8 League Badges Strip */}
+            <div className="pt-1">
+              <span className="text-[10px] text-zinc-500 uppercase font-bold tracking-wider block mb-2">
+                8 League Badges (1M XP = Legend)
+              </span>
+              <div className="grid grid-cols-8 gap-1 text-center">
+                {COC_LEVELS.map((lvl) => {
+                  const unlocked = points >= lvl.minXP;
+                  return (
+                    <div
+                      key={lvl.level}
+                      title={`${lvl.name} (${lvl.minXP.toLocaleString()} XP)`}
+                      className={`py-1.5 rounded-lg border text-xs transition ${
+                        unlocked
+                          ? 'bg-zinc-900 border-[#b5ff42]/40 opacity-100'
+                          : 'bg-black/40 border-zinc-900 opacity-35 grayscale'
+                      }`}
+                    >
+                      {lvl.badge}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
             <div className="bg-zinc-900/80 border border-zinc-800 rounded-lg p-3">
-              <span className="text-[10px] text-[#b5ff42] uppercase font-bold tracking-wider block mb-1">Active Perk</span>
+              <span className="text-[10px] text-[#b5ff42] uppercase font-bold tracking-wider block mb-1">
+                Active Perk
+              </span>
               <p className="text-xs text-zinc-300 font-medium">{currentLevelObj.perk}</p>
             </div>
           </div>
@@ -612,10 +1153,11 @@ export default function UserProfilePage() {
           </div>
 
           <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 shadow-lg min-h-[320px]">
-            {/* Panel 1: Written Articles (Live from DB) */}
             {activeTab === 'articles' && (
               <div>
-                <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-4">Articles Written</h2>
+                <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-4">
+                  Articles Written
+                </h2>
                 {isLoading ? (
                   <p className="text-sm text-zinc-500">Loading articles...</p>
                 ) : writtenArticles.length === 0 ? (
@@ -630,15 +1172,25 @@ export default function UserProfilePage() {
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="text-[10px] bg-[#1a2e05] text-[#b5ff42] px-2 py-0.5 rounded font-bold uppercase">{art.category}</span>
+                            <span className="text-[10px] bg-[#1a2e05] text-[#b5ff42] px-2 py-0.5 rounded font-bold uppercase">
+                              {art.category}
+                            </span>
                             <span className="text-[11px] text-zinc-400">
-                              {art.date || (art.created_at ? new Date(art.created_at).toLocaleDateString() : '')}
+                              {art.date ||
+                                (art.created_at
+                                  ? new Date(art.created_at).toLocaleDateString()
+                                  : '')}
                             </span>
                           </div>
                           <h3 className="text-sm font-bold text-zinc-200 mt-1">{art.title}</h3>
                         </div>
-                        <div className="text-right">
-                          <span className="text-xs text-[#b5ff42] font-semibold">{art.views || '0'} Views</span>
+                        <div className="text-right space-y-0.5">
+                          <span className="block text-xs text-[#b5ff42] font-semibold">
+                            {art.views_count ?? art.views ?? '0'} Views
+                          </span>
+                          <span className="block text-[11px] text-zinc-400">
+                            ❤️ {art.likes_count ?? art.likes ?? '0'}
+                          </span>
                         </div>
                       </Link>
                     ))}
@@ -647,23 +1199,36 @@ export default function UserProfilePage() {
               </div>
             )}
 
-            {/* Panel 2: Saved Articles */}
             {activeTab === 'saved' && (
               <div>
-                <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-4">Saved Articles</h2>
-                {savedArticles.length === 0 ? (
+                <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-4">
+                  Saved Articles
+                </h2>
+                {isLoadingSaved ? (
+                  <p className="text-sm text-zinc-500">Loading saved articles...</p>
+                ) : savedArticles.length === 0 ? (
                   <p className="text-sm text-zinc-500">No saved articles yet.</p>
                 ) : (
                   <div className="space-y-3">
                     {savedArticles.map((art) => (
-                      <div key={art.id} className="flex justify-between items-center bg-zinc-900 p-3 rounded-lg border border-zinc-800">
-                        <div>
-                          <span className="text-[10px] bg-[#1a2e05] text-[#b5ff42] px-2 py-0.5 rounded font-bold uppercase">{art.category}</span>
-                          <h3 className="text-sm font-bold text-zinc-200 mt-1">{art.title}</h3>
-                        </div>
+                      <div
+                        key={art.id}
+                        className="flex justify-between items-center bg-zinc-900 p-3 rounded-lg border border-zinc-800"
+                      >
+                        <Link
+                          href={art.slug ? `/posts/${art.slug}` : `/posts/${art.id}`}
+                          className="flex-1 pr-3 hover:opacity-90 transition"
+                        >
+                          <span className="text-[10px] bg-[#1a2e05] text-[#b5ff42] px-2 py-0.5 rounded font-bold uppercase">
+                            {art.category}
+                          </span>
+                          <h3 className="text-sm font-bold text-zinc-200 mt-1 hover:text-[#b5ff42] transition">
+                            {art.title}
+                          </h3>
+                        </Link>
                         <button
-                          onClick={() => setSavedArticles(savedArticles.filter((a) => a.id !== art.id))}
-                          className="text-xs text-red-400 hover:text-red-300 px-2 py-1 cursor-pointer"
+                          onClick={() => handleRemoveSavedArticle(art.id)}
+                          className="text-xs text-red-400 hover:text-red-300 px-2 py-1 cursor-pointer shrink-0"
                         >
                           Remove
                         </button>
@@ -680,9 +1245,11 @@ export default function UserProfilePage() {
       {/* Followers Modal Popup */}
       {showFollowersModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-xl w-full max-w-md p-6 shadow-2xl relative space-y-4 animate-in fade-in zoom-in duration-200">
+          <div className="bg-zinc-950 border border-zinc-800 rounded-xl w-full max-w-md p-6 shadow-2xl relative space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <h3 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider">Followers ({followersList.length})</h3>
+              <h3 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider">
+                Followers ({followersList.length})
+              </h3>
               <button
                 onClick={() => setShowFollowersModal(false)}
                 className="text-zinc-400 hover:text-white text-sm font-bold cursor-pointer"
@@ -691,18 +1258,50 @@ export default function UserProfilePage() {
               </button>
             </div>
             <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
-              {followersList.map((follower) => (
-                <div key={follower.id} className="flex items-center justify-between bg-zinc-900 p-2.5 rounded-lg border border-zinc-800">
-                  <div className="flex items-center gap-3">
-                    <img src={follower.avatar} alt={follower.name} className="w-9 h-9 rounded-full object-cover border border-[#b5ff42]/40" />
-                    <div>
-                      <p className="text-xs font-bold text-white">{follower.name}</p>
-                      <p className="text-[10px] text-zinc-400">{follower.handle}</p>
+              {followersList.length === 0 ? (
+                <p className="text-xs text-zinc-500">No followers yet.</p>
+              ) : (
+                followersList.map((follower, idx) => {
+                  const fSlug = follower.slug || nameToSlug(follower.name || '');
+                  return (
+                    <div
+                      key={follower.id || idx}
+                      className="flex items-center justify-between bg-zinc-900 p-2.5 rounded-lg border border-zinc-800"
+                    >
+                      <div className="flex items-center gap-3">
+                        {follower.avatar ? (
+                          <img
+                            src={follower.avatar}
+                            alt={follower.name}
+                            className="w-9 h-9 rounded-full object-cover border border-[#b5ff42]/40"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-black border border-[#b5ff42]/40 flex items-center justify-center text-xs font-bold text-[#b5ff42]">
+                            {(follower.name || 'R').charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-xs font-bold text-white">{follower.name}</p>
+                          {fSlug && <p className="text-[10px] text-zinc-400">@{fSlug}</p>}
+                        </div>
+                      </div>
+                      {fSlug ? (
+                        <Link
+                          href={`/user-profile/${encodeURIComponent(fSlug)}`}
+                          onClick={() => setShowFollowersModal(false)}
+                          className="text-[10px] bg-black text-[#b5ff42] border border-[#b5ff42]/30 px-2.5 py-1 rounded-md font-semibold hover:bg-[#b5ff42]/10"
+                        >
+                          View Profile
+                        </Link>
+                      ) : (
+                        <span className="text-[10px] bg-black text-[#b5ff42] border border-[#b5ff42]/30 px-2.5 py-1 rounded-md font-semibold">
+                          Follower
+                        </span>
+                      )}
                     </div>
-                  </div>
-                  <span className="text-[10px] bg-black text-[#b5ff42] border border-[#b5ff42]/30 px-2.5 py-1 rounded-md font-semibold">Follower</span>
-                </div>
-              ))}
+                  );
+                })
+              )}
             </div>
           </div>
         </div>
@@ -711,9 +1310,11 @@ export default function UserProfilePage() {
       {/* Following Modal Popup */}
       {showFollowingModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-          <div className="bg-zinc-950 border border-zinc-800 rounded-xl w-full max-w-md p-6 shadow-2xl relative space-y-4 animate-in fade-in zoom-in duration-200">
+          <div className="bg-zinc-950 border border-zinc-800 rounded-xl w-full max-w-md p-6 shadow-2xl relative space-y-4">
             <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-              <h3 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider">Following ({followingList.length})</h3>
+              <h3 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider">
+                Following ({followingList.length})
+              </h3>
               <button
                 onClick={() => setShowFollowingModal(false)}
                 className="text-zinc-400 hover:text-white text-sm font-bold cursor-pointer"
@@ -722,20 +1323,46 @@ export default function UserProfilePage() {
               </button>
             </div>
             <div className="space-y-3 max-h-64 overflow-y-auto pr-1">
-              {followingList.map((followedUser) => (
-                <div key={followedUser.id} className="flex items-center justify-between bg-zinc-900 p-2.5 rounded-lg border border-zinc-800">
-                  <div className="flex items-center gap-3">
-                    <img src={followedUser.avatar} alt={followedUser.name} className="w-9 h-9 rounded-full object-cover border border-[#b5ff42]/40" />
-                    <div>
-                      <p className="text-xs font-bold text-white">{followedUser.name}</p>
-                      <p className="text-[10px] text-zinc-400">{followedUser.handle}</p>
+              {followingList.length === 0 ? (
+                <p className="text-xs text-zinc-500">Not following anyone yet.</p>
+              ) : (
+                followingList.map((followedUser, idx) => {
+                  const fSlug = followedUser.slug || nameToSlug(followedUser.name || '');
+                  return (
+                    <div
+                      key={followedUser.slug || idx}
+                      className="flex items-center justify-between bg-zinc-900 p-2.5 rounded-lg border border-zinc-800"
+                    >
+                      <div className="flex items-center gap-3">
+                        {followedUser.avatar ? (
+                          <img
+                            src={followedUser.avatar}
+                            alt={followedUser.name}
+                            className="w-9 h-9 rounded-full object-cover border border-[#b5ff42]/40"
+                          />
+                        ) : (
+                          <div className="w-9 h-9 rounded-full bg-black border border-[#b5ff42]/40 flex items-center justify-center text-xs font-bold text-[#b5ff42]">
+                            {(followedUser.name || 'W').charAt(0).toUpperCase()}
+                          </div>
+                        )}
+                        <div>
+                          <p className="text-xs font-bold text-white">{followedUser.name}</p>
+                          {fSlug && <p className="text-[10px] text-zinc-400">@{fSlug}</p>}
+                        </div>
+                      </div>
+                      {fSlug && (
+                        <Link
+                          href={`/user-profile/${encodeURIComponent(fSlug)}`}
+                          onClick={() => setShowFollowingModal(false)}
+                          className="text-[10px] bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 px-2.5 py-1 rounded-md font-semibold"
+                        >
+                          View Profile
+                        </Link>
+                      )}
                     </div>
-                  </div>
-                  <button className="text-[10px] bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 px-2.5 py-1 rounded-md font-semibold cursor-pointer">
-                    Following
-                  </button>
-                </div>
-              ))}
+                  );
+                })
+              )}
             </div>
           </div>
         </div>

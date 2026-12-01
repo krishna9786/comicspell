@@ -9,13 +9,21 @@ const pool = new Pool({
   ssl: { rejectUnauthorized: false },
 });
 
-// GET: Fetch posts for admin, spotlight, categories, or homepage repeater
+function toSlug(value: string) {
+  return value
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+// GET: Fetch posts for spotlight, categories, admin (?all=true), or the homepage repeater
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
-    const all = searchParams.get('all');
     const spotlight = searchParams.get('spotlight');
     const category = searchParams.get('category');
+    const all = searchParams.get('all');
     const limit = searchParams.get('limit');
 
     let result;
@@ -25,34 +33,41 @@ export async function GET(request: NextRequest) {
       if (!userId) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
-      // Admin dashboard fetches all drafts + published posts
-      result = await pool.query(`SELECT * FROM posts ORDER BY id DESC`);
-    } else if (spotlight === 'true') {
-      // Spotlight fetches latest published posts
       result = await pool.query(`
-        SELECT * FROM posts 
-        WHERE is_published = TRUE 
-        ORDER BY published_on DESC, id DESC 
+        SELECT * FROM posts
+        ORDER BY id DESC
+      `);
+    } else if (spotlight === 'true') {
+      result = await pool.query(`
+        SELECT * FROM posts
+        WHERE is_spotlight = TRUE AND LOWER(status) = 'published'
+        ORDER BY id DESC
         LIMIT 7
       `);
     } else if (category) {
-      // Category filter (case-insensitive)
+      const cleanCategory = category.trim();
+      const categorySlugParam = toSlug(cleanCategory);
       result = await pool.query(
         `
-        SELECT * FROM posts 
-        WHERE is_published = TRUE AND LOWER(category) = LOWER($1)
-        ORDER BY published_on DESC, id DESC
+        SELECT * FROM posts
+        WHERE LOWER(status) = 'published'
+          AND (
+            LOWER(category_slug) = LOWER($1)
+            OR LOWER(category_slug) = LOWER($2)
+            OR LOWER(category) = LOWER($1)
+          )
+        ORDER BY id DESC
       `,
-        [category]
+        [cleanCategory, categorySlugParam]
       );
     } else {
-      // Default homepage feed
-      const limitVal = limit ? parseInt(limit, 10) : 10;
+      const parsedLimit = limit ? parseInt(limit, 10) : 10;
+      const limitVal = Number.isFinite(parsedLimit) && parsedLimit > 0 ? parsedLimit : 10;
       result = await pool.query(
         `
-        SELECT * FROM posts 
-        WHERE is_published = TRUE 
-        ORDER BY published_on DESC, id DESC 
+        SELECT * FROM posts
+        WHERE LOWER(status) = 'published'
+        ORDER BY id DESC
         LIMIT $1
       `,
         [limitVal]
@@ -66,7 +81,7 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST: Create/Publish a new article (from Admin Writer or Write For Us)
+// POST: Create/Publish a new post
 export async function POST(req: NextRequest) {
   try {
     const { userId } = getAuth(req);
@@ -79,53 +94,75 @@ export async function POST(req: NextRequest) {
     const {
       title,
       slug,
-      short_description,
       description,
-      image_url,
       image,
-      image_credit,
+      imageUrl,
+      image_url,
       category,
+      categorySlug,
       author,
-      content,
-      is_published,
+      authorSlug,
+      isSpotlight,
       status,
     } = body;
 
-    if (!title) {
-      return NextResponse.json({ error: 'Title is required' }, { status: 400 });
+    const cleanTitle = typeof title === 'string' ? title.trim() : '';
+    const cleanSlug = toSlug(typeof slug === 'string' && slug.trim() ? slug : cleanTitle);
+
+    if (!cleanTitle || !cleanSlug) {
+      return NextResponse.json({ error: 'Title and slug are required' }, { status: 400 });
     }
 
-    const finalSlug =
-      slug ||
-      title
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/(^-|-$)/g, '');
-
-    const publishedFlag =
-      typeof is_published === 'boolean' ? is_published : status === 'published';
+    const resolvedImage = image || image_url || imageUrl || '';
+    const cleanCategory = typeof category === 'string' ? category.trim() : '';
+    const resolvedCategorySlug =
+      typeof categorySlug === 'string' && categorySlug.trim()
+        ? toSlug(categorySlug)
+        : toSlug(cleanCategory);
+    const cleanAuthor =
+      typeof author === 'string' && author.trim() ? author.trim() : 'Krishna Nand';
+    const resolvedAuthorSlug =
+      typeof authorSlug === 'string' && authorSlug.trim()
+        ? toSlug(authorSlug)
+        : toSlug(cleanAuthor) || 'admin';
+    const normalizedStatus =
+      typeof status === 'string' && status.toLowerCase() === 'published'
+        ? 'published'
+        : 'draft';
 
     const query = `
       INSERT INTO posts (
-        title, slug, short_description, author, published_on,
-        image_url, image_credit, category, content, is_published, safety_status, clerk_id
+        clerk_id,
+        title,
+        slug,
+        description,
+        image,
+        image_url,
+        category,
+        category_slug,
+        author,
+        author_slug,
+        is_spotlight,
+        status,
+        created_at
       )
-      VALUES ($1, $2, $3, $4, CURRENT_DATE, $5, $6, $7, $8, $9, $10, $11)
+      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, NOW())
       RETURNING *;
     `;
 
     const values = [
-      title,
-      finalSlug,
-      short_description || description || '',
-      author || 'Admin',
-      image_url || image || '',
-      image_credit || '',
-      category || 'Marvel',
-      content || short_description || description || '',
-      publishedFlag,
-      publishedFlag ? 'Approved' : 'Pending',
       userId,
+      cleanTitle,
+      cleanSlug,
+      description || '',
+      resolvedImage,
+      resolvedImage,
+      cleanCategory,
+      resolvedCategorySlug,
+      cleanAuthor,
+      resolvedAuthorSlug,
+      Boolean(isSpotlight),
+      normalizedStatus,
     ];
 
     const result = await pool.query(query, values);
@@ -134,113 +171,5 @@ export async function POST(req: NextRequest) {
   } catch (error: any) {
     console.error('Error creating post:', error);
     return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
-  }
-}
-
-// PUT: Update an existing article's content/metadata
-export async function PUT(req: NextRequest) {
-  try {
-    const { userId } = getAuth(req);
-
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const body = await req.json();
-    const {
-      id,
-      title,
-      slug,
-      short_description,
-      description,
-      image_url,
-      image,
-      image_credit,
-      category,
-      author,
-      content,
-      is_published,
-      status,
-    } = body;
-
-    if (!id) {
-      return NextResponse.json({ error: 'Post ID is required' }, { status: 400 });
-    }
-
-    const publishedFlag =
-      typeof is_published === 'boolean' ? is_published : status === 'published';
-
-    const query = `
-      UPDATE posts
-      SET
-        title = COALESCE($1, title),
-        slug = COALESCE($2, slug),
-        short_description = COALESCE($3, short_description),
-        author = COALESCE($4, author),
-        image_url = COALESCE($5, image_url),
-        image_credit = COALESCE($6, image_credit),
-        category = COALESCE($7, category),
-        content = COALESCE($8, content),
-        is_published = COALESCE($9, is_published)
-      WHERE id = $10
-      RETURNING *;
-    `;
-
-    const values = [
-      title || null,
-      slug || null,
-      short_description ?? description ?? null,
-      author || null,
-      image_url ?? image ?? null,
-      image_credit ?? null,
-      category || null,
-      content ?? null,
-      typeof is_published === 'boolean' || status ? publishedFlag : null,
-      id,
-    ];
-
-    const result = await pool.query(query, values);
-
-    if (result.rows.length === 0) {
-      return NextResponse.json({ error: 'Post not found' }, { status: 404 });
-    }
-
-    return NextResponse.json({ success: true, post: result.rows[0] }, { status: 200 });
-  } catch (error) {
-    console.error('Error updating post:', error);
-    return NextResponse.json({ error: 'Failed to update post' }, { status: 500 });
-  }
-}
-
-// PATCH: Update Publish / Draft status when clicking "Publish Article" in Admin
-export async function PATCH(req: NextRequest) {
-  try {
-    const { userId } = getAuth(req);
-
-    if (!userId) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
-
-    const { id, is_published } = await req.json();
-
-    if (!id) {
-      return NextResponse.json({ error: 'Post ID is required' }, { status: 400 });
-    }
-
-    const query = `
-      UPDATE posts
-      SET is_published = $1,
-          published_on = CASE WHEN $1 = TRUE THEN CURRENT_DATE ELSE published_on END,
-          safety_status = CASE WHEN $1 = TRUE THEN 'Approved' ELSE 'Pending' END
-      WHERE id = $2
-      RETURNING *;
-    `;
-
-    const result = await pool.query(query, [is_published, id]);
-
-    return NextResponse.json({ success: true, post: result.rows[0] }, { status: 200 });
-  } catch (error) {
-    console.error('Error updating post status:', error);
-    return NextResponse.json({ error: 'Failed to update post' }, { status: 500 });
   }
 }

@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth, useUser } from '@clerk/nextjs';
 import React from 'react';
@@ -150,6 +150,46 @@ function renderArticleBody(rawContent: string) {
   });
 }
 
+const vibeOptions = [
+  { key: 'kdrama', label: 'Finger Heart', icon: '🫰', subtitle: 'K-Drama' },
+  { key: 'anime', label: 'Straw Hat', icon: '👒', subtitle: 'Anime' },
+  { key: 'marvel', label: 'Web Shooter', icon: '🕸️', subtitle: 'Marvel' },
+  { key: 'dc', label: 'Bat-Signal', icon: '🦇', subtitle: 'DC Comics' },
+  { key: 'handheart', label: 'Hand Heart', icon: '🫶', subtitle: 'Love' },
+  { key: 'redheart', label: 'Red Heart', icon: '❤️', subtitle: 'Classic' },
+  { key: 'angry', label: 'Angry', icon: '😤', subtitle: 'Angry' },
+];
+
+function createEmptyVibes(): Record<string, number> {
+  return vibeOptions.reduce((acc, vibe) => {
+    acc[vibe.key] = 0;
+    return acc;
+  }, {} as Record<string, number>);
+}
+
+type ReplyType = {
+  id: number | string;
+  author: string;
+  avatar: string;
+  text: string;
+  time: string;
+  vibes: Record<string, number>;
+  userVotedType: string | null;
+  parentId: number | string;
+  replyingToAuthor: string;
+};
+
+type CommentType = {
+  id: number | string;
+  author: string;
+  avatar: string;
+  text: string;
+  time: string;
+  vibes: Record<string, number>;
+  userVotedType: string | null;
+  replies: ReplyType[];
+};
+
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = React.use(params);
   const slug = resolvedParams.slug;
@@ -158,6 +198,12 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   const pathname = usePathname();
   const { isSignedIn, isLoaded } = useAuth();
   const { user } = useUser();
+
+  const hasRecordedViewRef = useRef(false);
+
+  useEffect(() => {
+    hasRecordedViewRef.current = false;
+  }, [slug]);
 
   const requireLogin = () => {
     if (!isLoaded) return true;
@@ -172,12 +218,33 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   const [post, setPost] = useState<any>(null);
   const [isLoadingPost, setIsLoadingPost] = useState(true);
 
+  const [views, setViews] = useState<number>(0);
+  const [likes, setLikes] = useState<number>(0);
+  const [isLiked, setIsLiked] = useState<boolean>(false);
+  const [isSaved, setIsSaved] = useState<boolean>(false);
+  const [isUpdatingEngagement, setIsUpdatingEngagement] = useState<boolean>(false);
+
+  const [comments, setComments] = useState<CommentType[]>([]);
+  const [isLoadingComments, setIsLoadingComments] = useState<boolean>(true);
+  const [newComment, setNewComment] = useState('');
+  const [authorName, setAuthorName] = useState('');
+  const [replyAuthor, setReplyAuthor] = useState('');
+  const [activeReplyTarget, setActiveReplyTarget] = useState<{
+    commentId: number | string;
+    targetAuthor: string;
+  } | null>(null);
+  const [replyText, setReplyText] = useState('');
+
+  const commentsCount = comments.reduce((acc, c) => acc + 1 + c.replies.length, 0);
+
   useEffect(() => {
     let active = true;
 
-    async function loadPost() {
+    async function loadPostAndEngagement() {
+      setIsLoadingPost(true);
+      setIsLoadingComments(true);
       try {
-        const res = await fetch('/api/posts');
+        const res = await fetch('/api/posts', { cache: 'no-store' });
         if (res.ok) {
           const data = await res.json();
           const list = Array.isArray(data) ? data : data.posts || [];
@@ -187,25 +254,301 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           );
           if (active) {
             setPost(found || null);
+            if (found) {
+              setViews(Number(found.views_count ?? 0));
+              setLikes(Number(found.likes_count ?? 0));
+            }
           }
         }
+
+        // 1. Fetch current persisted engagement state (views, likes, saved, liked)
+        const getEngRes = await fetch(
+          `/api/posts/${encodeURIComponent(slug)}/engagement`,
+          { cache: 'no-store' }
+        );
+        if (getEngRes.ok && active) {
+          const engData = await getEngRes.json();
+          const nextViews = engData.viewsCount ?? engData.views_count;
+          const nextLikes = engData.likesCount ?? engData.likes_count;
+          const nextLiked = engData.isLiked ?? engData.liked;
+          const nextSaved = engData.isSaved ?? engData.saved;
+
+          if (typeof nextViews === 'number') setViews(nextViews);
+          if (typeof nextLikes === 'number') setLikes(nextLikes);
+          if (typeof nextLiked === 'boolean') setIsLiked(nextLiked);
+          if (typeof nextSaved === 'boolean') setIsSaved(nextSaved);
+        }
+
+        // 2. Record view once per mount (prevents +2 in StrictMode)
+        if (!hasRecordedViewRef.current) {
+          hasRecordedViewRef.current = true;
+          const viewRes = await fetch(
+            `/api/posts/${encodeURIComponent(slug)}/engagement`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'view' }),
+            }
+          );
+          if (viewRes.ok && active) {
+            const viewData = await viewRes.json();
+            const updatedViews = viewData.viewsCount ?? viewData.views_count;
+            if (typeof updatedViews === 'number') setViews(updatedViews);
+          }
+        }
+
+        // Load comments from database
+        const commentsRes = await fetch(`/api/posts/${encodeURIComponent(slug)}/comments`, {
+          cache: 'no-store',
+        });
+        if (commentsRes.ok && active) {
+          const commentsData = await commentsRes.json();
+          const list = Array.isArray(commentsData)
+            ? commentsData
+            : commentsData.comments || [];
+          setComments(
+            list.map((c: any) => ({
+              id: c.id,
+              author: c.author_name || c.author || 'Reader',
+              avatar:
+                c.avatar ||
+                `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(
+                  c.author_name || c.author || 'Reader'
+                )}`,
+              text: c.body || c.text || '',
+              time: c.created_at
+                ? new Date(c.created_at).toLocaleDateString('en-GB', {
+                    day: 'numeric',
+                    month: 'short',
+                  })
+                : 'Just now',
+              vibes: c.vibes || createEmptyVibes(),
+              userVotedType: c.userVotedType ?? null,
+              replies: Array.isArray(c.replies) ? c.replies : [],
+            }))
+          );
+        }
       } catch (err) {
-        console.error('Failed to load post:', err);
+        console.error('Failed to load post or engagement:', err);
       } finally {
         if (active) {
           setIsLoadingPost(false);
+          setIsLoadingComments(false);
         }
       }
     }
 
     if (slug) {
-      loadPost();
+      loadPostAndEngagement();
     }
 
     return () => {
       active = false;
     };
   }, [slug]);
+
+  useEffect(() => {
+    if (user) {
+      const defaultHandle = user.username || user.firstName || user.fullName || '';
+      if (defaultHandle && !authorName) setAuthorName(defaultHandle);
+      if (defaultHandle && !replyAuthor) setReplyAuthor(defaultHandle);
+    }
+  }, [user, authorName, replyAuthor]);
+
+  const handleLike = async () => {
+    if (requireLogin() || isUpdatingEngagement) return;
+    setIsUpdatingEngagement(true);
+
+    const prevLiked = isLiked;
+    const prevLikes = likes;
+    const nextLiked = !isLiked;
+    setIsLiked(nextLiked);
+    setLikes((prev) => Math.max(0, prev + (nextLiked ? 1 : -1)));
+
+    try {
+      const res = await fetch(`/api/posts/${encodeURIComponent(slug)}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'like' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const serverLikes = data.likesCount ?? data.likes_count;
+        const serverLiked = data.isLiked ?? data.liked;
+        if (typeof serverLikes === 'number') setLikes(serverLikes);
+        if (typeof serverLiked === 'boolean') setIsLiked(serverLiked);
+      } else {
+        setIsLiked(prevLiked);
+        setLikes(prevLikes);
+      }
+    } catch (err) {
+      console.error('Failed to toggle like:', err);
+      setIsLiked(prevLiked);
+      setLikes(prevLikes);
+    } finally {
+      setIsUpdatingEngagement(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (requireLogin() || isUpdatingEngagement) return;
+    setIsUpdatingEngagement(true);
+
+    const prevSaved = isSaved;
+    const nextSaved = !isSaved;
+    setIsSaved(nextSaved);
+
+    try {
+      const res = await fetch(`/api/posts/${encodeURIComponent(slug)}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'save' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        const serverSaved = data.isSaved ?? data.saved;
+        if (typeof serverSaved === 'boolean') setIsSaved(serverSaved);
+      } else {
+        setIsSaved(prevSaved);
+      }
+    } catch (err) {
+      console.error('Failed to toggle save:', err);
+      setIsSaved(prevSaved);
+    } finally {
+      setIsUpdatingEngagement(false);
+    }
+  };
+
+  const handleAddComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (requireLogin()) return;
+    if (!newComment.trim() || !authorName.trim()) return;
+
+    const trimmedAuthor = authorName.trim();
+    const trimmedBody = newComment.trim();
+    const fallbackAvatar =
+      user?.imageUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${trimmedAuthor}`;
+
+    try {
+      const res = await fetch(`/api/posts/${encodeURIComponent(slug)}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          author_name: trimmedAuthor,
+          body: trimmedBody,
+        }),
+      });
+
+      if (res.ok) {
+        const created = await res.json();
+        const savedComment = created.comment || created;
+        const commentObj: CommentType = {
+          id: savedComment.id ?? Date.now(),
+          author: savedComment.author_name || trimmedAuthor,
+          avatar: fallbackAvatar,
+          text: savedComment.body || trimmedBody,
+          time: 'Just now',
+          vibes: createEmptyVibes(),
+          userVotedType: null,
+          replies: [],
+        };
+        setComments((prev) => [commentObj, ...prev]);
+        setNewComment('');
+      }
+    } catch (err) {
+      console.error('Failed to post comment:', err);
+    }
+  };
+
+  const handleAddReply = (
+    commentId: number | string,
+    targetAuthor: string,
+    e: React.FormEvent
+  ) => {
+    e.preventDefault();
+    if (requireLogin()) return;
+    if (!replyText.trim() || !replyAuthor.trim()) return;
+
+    const initialVibes = createEmptyVibes();
+    initialVibes['marvel'] = 1;
+
+    const newReply: ReplyType = {
+      id: Date.now(),
+      author: replyAuthor.trim(),
+      avatar:
+        user?.imageUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${replyAuthor.trim()}`,
+      text: replyText.trim(),
+      time: 'Just now',
+      vibes: initialVibes,
+      userVotedType: 'marvel',
+      parentId: commentId,
+      replyingToAuthor: targetAuthor,
+    };
+
+    setComments(
+      comments.map((c) => {
+        if (c.id === commentId) {
+          return { ...c, replies: [...c.replies, newReply] };
+        }
+        return c;
+      })
+    );
+
+    setReplyText('');
+    setActiveReplyTarget(null);
+  };
+
+  const handleVibeVote = (
+    commentId: number | string,
+    vibeKey: string,
+    replyId?: number | string
+  ) => {
+    if (requireLogin()) return;
+
+    setComments(
+      comments.map((c) => {
+        if (!replyId && c.id === commentId) {
+          const prevVoted = c.userVotedType;
+          const newVibes: Record<string, number> = { ...c.vibes };
+
+          if (prevVoted === vibeKey) {
+            newVibes[vibeKey] = Math.max(0, (newVibes[vibeKey] || 0) - 1);
+            return { ...c, userVotedType: null, vibes: newVibes };
+          } else {
+            if (prevVoted) {
+              newVibes[prevVoted] = Math.max(0, (newVibes[prevVoted] || 0) - 1);
+            }
+            newVibes[vibeKey] = (newVibes[vibeKey] || 0) + 1;
+            return { ...c, userVotedType: vibeKey, vibes: newVibes };
+          }
+        }
+
+        if (replyId && c.id === commentId) {
+          const updatedReplies = c.replies.map((r) => {
+            if (r.id === replyId) {
+              const prevVoted = r.userVotedType;
+              const newVibes: Record<string, number> = { ...r.vibes };
+
+              if (prevVoted === vibeKey) {
+                newVibes[vibeKey] = Math.max(0, (newVibes[vibeKey] || 0) - 1);
+                return { ...r, userVotedType: null, vibes: newVibes };
+              } else {
+                if (prevVoted) {
+                  newVibes[prevVoted] = Math.max(0, (newVibes[prevVoted] || 0) - 1);
+                }
+                newVibes[vibeKey] = (newVibes[vibeKey] || 0) + 1;
+                return { ...r, userVotedType: vibeKey, vibes: newVibes };
+              }
+            }
+            return r;
+          });
+          return { ...c, replies: updatedReplies };
+        }
+
+        return c;
+      })
+    );
+  };
 
   const formattedTitle =
     post?.title ||
@@ -264,225 +607,11 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
         year: 'numeric',
       })
     : '4 August 2026';
-  const imageCreditDisplay = post?.image_credit || 'Studios / Editorial';
+  const imageCreditDisplay = (post?.image_credit || 'Studios / Editorial').replace(
+    /^image credit:\s*/i,
+    ''
+  );
   const embedSrc = getEmbedVideoUrl(post?.video_url || post?.videoUrl || '');
-
-  // Interactive states for Views, Likes, and Bookmarks (Save)
-  const [views, setViews] = useState(1248);
-  const [likes, setLikes] = useState(142);
-  const [isLiked, setIsLiked] = useState(false);
-  const [isSaved, setIsSaved] = useState(false);
-
-  const handleLike = () => {
-    if (requireLogin()) return;
-    if (isLiked) {
-      setLikes((prev) => prev - 1);
-      setIsLiked(false);
-    } else {
-      setLikes((prev) => prev + 1);
-      setIsLiked(true);
-    }
-  };
-
-  const handleSave = () => {
-    if (requireLogin()) return;
-    setIsSaved(!isSaved);
-  };
-
-  const vibeOptions = [
-    { key: 'kdrama', label: 'Finger Heart', icon: '🫰', subtitle: 'K-Drama' },
-    { key: 'anime', label: 'Straw Hat', icon: '👒', subtitle: 'Anime' },
-    { key: 'marvel', label: 'Web Shooter', icon: '🕸️', subtitle: 'Marvel' },
-    { key: 'dc', label: 'Bat-Signal', icon: '🦇', subtitle: 'DC Comics' },
-    { key: 'handheart', label: 'Hand Heart', icon: '🫶', subtitle: 'Love' },
-    { key: 'redheart', label: 'Red Heart', icon: '❤️', subtitle: 'Classic' },
-    { key: 'angry', label: 'Angry', icon: '😤', subtitle: 'Angry' },
-  ];
-
-  type ReplyType = {
-    id: number;
-    author: string;
-    avatar: string;
-    text: string;
-    time: string;
-    vibes: Record<string, number>;
-    userVotedType: string | null;
-    parentId: number;
-    replyingToAuthor: string;
-  };
-
-  type CommentType = {
-    id: number;
-    author: string;
-    avatar: string;
-    text: string;
-    time: string;
-    vibes: Record<string, number>;
-    userVotedType: string | null;
-    replies: ReplyType[];
-  };
-
-  const [comments, setComments] = useState<CommentType[]>([
-    {
-      id: 1,
-      author: 'WebHead99',
-      avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=200&auto=format&fit=crop',
-      text: 'Absolute peak fiction! Can’t wait to see how this multiverse arc unfolds 🔥',
-      time: '2 hours ago',
-      vibes: { kdrama: 8, anime: 24, marvel: 42, dc: 15, handheart: 12, redheart: 30, angry: 3 },
-      userVotedType: null,
-      replies: [
-        {
-          id: 11,
-          author: 'GothamKnight',
-          avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=200&auto=format&fit=crop',
-          text: 'Totally agree, the pacing feels just like the classic runs.',
-          time: '1 hour ago',
-          vibes: { kdrama: 2, anime: 5, marvel: 8, dc: 20, handheart: 4, redheart: 10, angry: 1 },
-          userVotedType: null,
-          parentId: 1,
-          replyingToAuthor: 'WebHead99',
-        },
-      ],
-    },
-    {
-      id: 2,
-      author: 'OtakuKing',
-      avatar: 'https://images.unsplash.com/photo-1517841905240-472988babdf9?q=80&w=200&auto=format&fit=crop',
-      text: 'The atmosphere and background lore drops here are incredible.',
-      time: '5 hours ago',
-      vibes: { kdrama: 5, anime: 38, marvel: 12, dc: 6, handheart: 8, redheart: 19, angry: 2 },
-      userVotedType: null,
-      replies: [],
-    },
-  ]);
-
-  const [newComment, setNewComment] = useState('');
-  const [authorName, setAuthorName] = useState('');
-  const [replyAuthor, setReplyAuthor] = useState('');
-
-  useEffect(() => {
-    if (user) {
-      const defaultHandle = user.username || user.firstName || user.fullName || '';
-      if (defaultHandle && !authorName) setAuthorName(defaultHandle);
-      if (defaultHandle && !replyAuthor) setReplyAuthor(defaultHandle);
-    }
-  }, [user]);
-
-  const [activeReplyTarget, setActiveReplyTarget] = useState<{ commentId: number; targetAuthor: string } | null>(null);
-  const [replyText, setReplyText] = useState('');
-
-  const handleAddComment = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (requireLogin()) return;
-    if (!newComment.trim() || !authorName.trim()) return;
-
-    const initialVibes = vibeOptions.reduce((acc, vibe) => {
-      acc[vibe.key] = 0;
-      return acc;
-    }, {} as Record<string, number>);
-
-    initialVibes['marvel'] = 1;
-
-    const commentObj: CommentType = {
-      id: Date.now(),
-      author: authorName.trim(),
-      avatar: user?.imageUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${authorName.trim()}`,
-      text: newComment.trim(),
-      time: 'Just now',
-      vibes: initialVibes,
-      userVotedType: 'marvel',
-      replies: [],
-    };
-
-    setComments([commentObj, ...comments]);
-    setNewComment('');
-  };
-
-  const handleAddReply = (commentId: number, targetAuthor: string, e: React.FormEvent) => {
-    e.preventDefault();
-    if (requireLogin()) return;
-    if (!replyText.trim() || !replyAuthor.trim()) return;
-
-    const initialVibes = vibeOptions.reduce((acc, vibe) => {
-      acc[vibe.key] = 0;
-      return acc;
-    }, {} as Record<string, number>);
-
-    initialVibes['marvel'] = 1;
-
-    const newReply: ReplyType = {
-      id: Date.now(),
-      author: replyAuthor.trim(),
-      avatar: user?.imageUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${replyAuthor.trim()}`,
-      text: replyText.trim(),
-      time: 'Just now',
-      vibes: initialVibes,
-      userVotedType: 'marvel',
-      parentId: commentId,
-      replyingToAuthor: targetAuthor,
-    };
-
-    setComments(
-      comments.map((c) => {
-        if (c.id === commentId) {
-          return { ...c, replies: [...c.replies, newReply] };
-        }
-        return c;
-      })
-    );
-
-    setReplyText('');
-    setActiveReplyTarget(null);
-  };
-
-  const handleVibeVote = (commentId: number, vibeKey: string, replyId?: number) => {
-    if (requireLogin()) return;
-
-    setComments(
-      comments.map((c) => {
-        if (!replyId && c.id === commentId) {
-          const prevVoted = c.userVotedType;
-          const newVibes: Record<string, number> = { ...c.vibes };
-
-          if (prevVoted === vibeKey) {
-            newVibes[vibeKey] = (newVibes[vibeKey] || 0) - 1;
-            return { ...c, userVotedType: null, vibes: newVibes };
-          } else {
-            if (prevVoted) {
-              newVibes[prevVoted] = (newVibes[prevVoted] || 0) - 1;
-            }
-            newVibes[vibeKey] = (newVibes[vibeKey] || 0) + 1;
-            return { ...c, userVotedType: vibeKey, vibes: newVibes };
-          }
-        }
-
-        if (replyId && c.id === commentId) {
-          const updatedReplies = c.replies.map((r) => {
-            if (r.id === replyId) {
-              const prevVoted = r.userVotedType;
-              const newVibes: Record<string, number> = { ...r.vibes };
-
-              if (prevVoted === vibeKey) {
-                newVibes[vibeKey] = (newVibes[vibeKey] || 0) - 1;
-                return { ...r, userVotedType: null, vibes: newVibes };
-              } else {
-                if (prevVoted) {
-                  newVibes[prevVoted] = (newVibes[prevVoted] || 0) - 1;
-                }
-                newVibes[vibeKey] = (newVibes[vibeKey] || 0) + 1;
-                return { ...r, userVotedType: vibeKey, vibes: newVibes };
-              }
-            }
-            return r;
-          });
-          return { ...c, replies: updatedReplies };
-        }
-
-        return c;
-      })
-    );
-  };
 
   return (
     <div className="min-h-screen bg-[#121212] text-white flex flex-col">
@@ -500,8 +629,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                 <span className="text-zinc-400">{dateDisplay}</span>
               </div>
 
-              {/* Engagement Stats Bar (Views, Likes, Save Button) */}
-              <div className="flex items-center space-x-4 text-zinc-400">
+              <div className="flex items-center space-x-3 text-zinc-400">
                 <div className="flex items-center space-x-1.5 bg-zinc-900/80 px-3 py-1 rounded-full border border-zinc-800">
                   <span>👁️</span>
                   <span className="font-semibold text-zinc-300">{views}</span>
@@ -521,6 +649,15 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                   <span className="text-[10px] hidden sm:inline">Likes</span>
                 </button>
 
+                <a
+                  href="#comments-hub"
+                  className="flex items-center space-x-1.5 bg-zinc-900/80 hover:border-zinc-700 px-3 py-1 rounded-full border border-zinc-800 text-zinc-400 hover:text-zinc-200 transition"
+                >
+                  <span>💬</span>
+                  <span className="font-semibold text-zinc-300">{commentsCount}</span>
+                  <span className="text-[10px] hidden sm:inline">Comments</span>
+                </a>
+
                 <button
                   onClick={handleSave}
                   className={`flex items-center space-x-1.5 px-3 py-1 rounded-full border transition cursor-pointer ${
@@ -537,12 +674,16 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
             </div>
 
             <h1 className="text-3xl md:text-5xl font-extrabold tracking-tight leading-tight text-white capitalize">
-              {formattedTitle || "Spider-Man: Brand New Day May Have Already Revealed Peter Parker's Future"}
+              {formattedTitle ||
+                "Spider-Man: Brand New Day May Have Already Revealed Peter Parker's Future"}
             </h1>
 
             <div className="flex items-center space-x-2 pt-2 text-sm text-zinc-400 border-t border-zinc-900">
               <span>Authored By:</span>
-              <Link href={authorHref} className="text-white font-medium hover:text-[#b5ff42] transition">
+              <Link
+                href={authorHref}
+                className="text-white font-medium hover:text-[#b5ff42] transition"
+              >
                 {authorDisplay}
               </Link>
             </div>
@@ -578,18 +719,25 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                   <div className="space-y-2">{renderArticleBody(post.content)}</div>
                 ) : (
                   <>
-                    <h2 className="text-2xl font-bold text-white pt-4">Origins and Narrative Impact</h2>
+                    <h2 className="text-2xl font-bold text-white pt-4">
+                      Origins and Narrative Impact
+                    </h2>
                     <p>
-                      When analyzing the core premise, creators have consistently pushed boundaries to redefine what fans expect. By introducing subtle narrative cues, storytellers lay down foundational elements that impact the entire franchise landscape.
+                      When analyzing the core premise, creators have consistently pushed boundaries to
+                      redefine what fans expect. By introducing subtle narrative cues, storytellers
+                      lay down foundational elements that impact the entire franchise landscape.
                     </p>
 
                     <div className="bg-[#121212] border-l-4 border-[#b5ff42] p-6 rounded-r-xl my-6 text-zinc-300 italic text-base">
-                      &ldquo;Every choice echoes across multiple timelines, creating ripples that change the direction of the entire universe.&rdquo;
+                      &ldquo;Every choice echoes across multiple timelines, creating ripples that
+                      change the direction of the entire universe.&rdquo;
                     </div>
 
                     <h2 className="text-2xl font-bold text-white pt-4">What Comes Next</h2>
                     <p>
-                      As new details emerge, keeping track of background lore and hidden clues will be essential for fans looking to stay ahead of upcoming releases and narrative shifts.
+                      As new details emerge, keeping track of background lore and hidden clues will
+                      be essential for fans looking to stay ahead of upcoming releases and narrative
+                      shifts.
                     </p>
 
                     <p className="pt-2">{ENDING_TAG}</p>
@@ -615,14 +763,13 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
               </div>
             </div>
 
-            {/* Fancy Separator / Section Divider before Comments */}
-            <div className="relative py-4">
+            <div id="comments-hub" className="relative py-4">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
                 <div className="w-full border-t border-gradient-to-r from-transparent via-[#b5ff42]/40 to-transparent border-zinc-800"></div>
               </div>
               <div className="relative flex justify-center">
                 <span className="bg-[#121212] px-6 text-xs uppercase tracking-widest font-extrabold text-[#b5ff42] border border-zinc-800 rounded-full py-1.5 shadow-lg">
-                  💬 Discussion & Theories Hub
+                  💬 Discussion &amp; Theories Hub
                 </span>
               </div>
             </div>
@@ -632,7 +779,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                 <h3 className="text-xl font-bold tracking-wide flex items-center gap-2 text-white">
                   <span>🌌 Multiverse Fandom Hub</span>
                   <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-zinc-900 text-zinc-400 border border-zinc-800">
-                    {comments.reduce((acc, c) => acc + 1 + c.replies.length, 0)}
+                    {commentsCount}
                   </span>
                 </h3>
               </div>
@@ -640,20 +787,27 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
               {isLoaded && !isSignedIn ? (
                 <div className="bg-[#0a0a0a] p-6 rounded-2xl border border-zinc-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
-                    <p className="text-sm font-semibold text-white">Sign in to join the discussion</p>
+                    <p className="text-sm font-semibold text-white">
+                      Sign in to join the discussion
+                    </p>
                     <p className="text-xs text-zinc-400">
                       Log in to post theories, reply to comments, and vote on vibes.
                     </p>
                   </div>
                   <Link
-                    href={`/sign-in?redirect_url=${encodeURIComponent(pathname || `/posts/${slug}`)}`}
+                    href={`/sign-in?redirect_url=${encodeURIComponent(
+                      pathname || `/posts/${slug}`
+                    )}`}
                     className="bg-[#b5ff42] hover:bg-[#a3ef2e] text-black font-bold px-5 py-2.5 rounded-xl text-xs uppercase tracking-wider transition text-center shrink-0"
                   >
                     Login to Comment
                   </Link>
                 </div>
               ) : (
-                <form onSubmit={handleAddComment} className="space-y-4 bg-[#0a0a0a] p-5 rounded-2xl border border-zinc-900">
+                <form
+                  onSubmit={handleAddComment}
+                  className="space-y-4 bg-[#0a0a0a] p-5 rounded-2xl border border-zinc-900"
+                >
                   <input
                     type="text"
                     placeholder="Your Fandom Handle / Name..."
@@ -682,212 +836,252 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
               )}
 
               <div className="space-y-6">
-                {comments.map((comment) => (
-                  <div key={comment.id} className="bg-[#0a0a0a] border border-zinc-900 rounded-2xl p-5 space-y-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center space-x-3">
-                        <img
-                          src={comment.avatar}
-                          alt={comment.author}
-                          className="w-10 h-10 rounded-full border border-zinc-800 bg-zinc-900 object-cover"
-                        />
-                        <div>
-                          <span className="font-bold text-sm text-white">{comment.author}</span>
-                          <span className="text-xs text-zinc-500 block">{comment.time}</span>
+                {isLoadingComments ? (
+                  <p className="text-xs text-zinc-500">Loading discussion...</p>
+                ) : comments.length === 0 ? (
+                  <p className="text-xs text-zinc-500">
+                    No theories yet. Be the first to start the discussion!
+                  </p>
+                ) : (
+                  comments.map((comment) => (
+                    <div
+                      key={comment.id}
+                      className="bg-[#0a0a0a] border border-zinc-900 rounded-2xl p-5 space-y-4"
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex items-center space-x-3">
+                          <img
+                            src={comment.avatar}
+                            alt={comment.author}
+                            className="w-10 h-10 rounded-full border border-zinc-800 bg-zinc-900 object-cover"
+                          />
+                          <div>
+                            <span className="font-bold text-sm text-white">{comment.author}</span>
+                            <span className="text-xs text-zinc-500 block">{comment.time}</span>
+                          </div>
                         </div>
                       </div>
-                    </div>
 
-                    <p className="text-zinc-300 text-sm leading-relaxed pl-13">
-                      {comment.text}
-                    </p>
+                      <p className="text-zinc-300 text-sm leading-relaxed pl-13">
+                        {comment.text}
+                      </p>
 
-                    <div className="space-y-2 pl-13 pt-1">
-                      <div className="flex flex-wrap items-center gap-2 py-1">
-                        {vibeOptions.map((vibe) => {
-                          const count = comment.vibes[vibe.key] || 0;
-                          const isSelected = comment.userVotedType === vibe.key;
+                      <div className="space-y-2 pl-13 pt-1">
+                        <div className="flex flex-wrap items-center gap-2 py-1">
+                          {vibeOptions.map((vibe) => {
+                            const count = comment.vibes[vibe.key] || 0;
+                            const isSelected = comment.userVotedType === vibe.key;
 
-                          return (
-                            <button
-                              key={vibe.key}
-                              onClick={() => handleVibeVote(comment.id, vibe.key)}
-                              title={`React with ${vibe.label} (${vibe.subtitle})`}
-                              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition cursor-pointer ${
-                                isSelected
-                                  ? 'bg-[#b5ff42]/10 border-[#b5ff42]/50 text-[#b5ff42]'
-                                  : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
-                              }`}
-                            >
-                              <span>{vibe.icon}</span>
-                              <span className="font-semibold">{count}</span>
-                              <span className="text-[10px] text-zinc-500 hidden sm:inline">({vibe.subtitle})</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-
-                      <div className="flex justify-end pt-1">
-                        <button
-                          onClick={() => {
-                            if (requireLogin()) return;
-                            setActiveReplyTarget(
-                              activeReplyTarget?.commentId === comment.id && activeReplyTarget?.targetAuthor === comment.author
-                                ? null
-                                : { commentId: comment.id, targetAuthor: comment.author }
-                            );
-                          }}
-                          className="text-zinc-400 hover:text-white transition font-medium text-xs cursor-pointer"
-                        >
-                          Reply
-                        </button>
-                      </div>
-                    </div>
-
-                    {activeReplyTarget?.commentId === comment.id && activeReplyTarget?.targetAuthor === comment.author && (
-                      <form onSubmit={(e) => handleAddReply(comment.id, comment.author, e)} className="ml-8 mt-4 space-y-3 bg-black p-4 rounded-xl border border-zinc-800">
-                        <div className="text-xs text-zinc-400">
-                          Replying to <span className="text-[#b5ff42] font-semibold">@{comment.author}</span>
-                        </div>
-                        <input
-                          type="text"
-                          placeholder="Your Fandom Handle..."
-                          value={replyAuthor}
-                          onChange={(e) => setReplyAuthor(e.target.value)}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 outline-none"
-                          required
-                        />
-                        <textarea
-                          placeholder="Write your reply..."
-                          value={replyText}
-                          onChange={(e) => setReplyText(e.target.value)}
-                          rows={2}
-                          className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-white placeholder-zinc-600 outline-none resize-none"
-                          required
-                        ></textarea>
-                        <div className="flex justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setActiveReplyTarget(null)}
-                            className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            className="bg-white hover:bg-zinc-200 text-black font-semibold px-4 py-1.5 rounded-lg text-xs cursor-pointer"
-                          >
-                            Send Reply
-                          </button>
-                        </div>
-                      </form>
-                    )}
-
-                    {comment.replies.length > 0 && (
-                      <div className="ml-8 border-l-2 border-zinc-800/80 pl-4 space-y-4 pt-2">
-                        {comment.replies.map((reply) => (
-                          <div key={reply.id} className="space-y-3 bg-black/40 p-4 rounded-xl border border-zinc-900/50">
-                            <div className="flex items-center space-x-3">
-                              <img
-                                src={reply.avatar}
-                                alt={reply.author}
-                                className="w-8 h-8 rounded-full border border-zinc-800 bg-zinc-900 object-cover"
-                              />
-                              <div>
-                                <span className="font-bold text-xs text-white">{reply.author}</span>
-                                <span className="text-[10px] text-zinc-500 block">{reply.time}</span>
-                              </div>
-                            </div>
-
-                            <div className="text-zinc-300 text-xs leading-relaxed pl-11 space-y-1">
-                              <span className="inline-block text-[#b5ff42] font-medium mr-1.5">
-                                @{reply.replyingToAuthor}
-                              </span>
-                              <span>{reply.text}</span>
-                            </div>
-
-                            <div className="flex items-center justify-between pl-11 pt-1">
-                              <div className="flex flex-wrap items-center gap-1.5">
-                                {vibeOptions.map((vibe) => {
-                                  const count = reply.vibes[vibe.key] || 0;
-                                  const isSelected = reply.userVotedType === vibe.key;
-
-                                  return (
-                                    <button
-                                      key={vibe.key}
-                                      onClick={() => handleVibeVote(comment.id, vibe.key, reply.id)}
-                                      className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] transition cursor-pointer ${
-                                        isSelected
-                                          ? 'bg-[#b5ff42]/10 border-[#b5ff42]/50 text-[#b5ff42]'
-                                          : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:border-zinc-700'
-                                      }`}
-                                    >
-                                      <span>{vibe.icon}</span>
-                                      <span className="font-semibold">{count}</span>
-                                    </button>
-                                  );
-                                })}
-                              </div>
-
+                            return (
                               <button
-                                onClick={() => {
-                                  if (requireLogin()) return;
-                                  setActiveReplyTarget(
-                                    activeReplyTarget?.commentId === comment.id && activeReplyTarget?.targetAuthor === reply.author
-                                      ? null
-                                      : { commentId: comment.id, targetAuthor: reply.author }
-                                  );
-                                }}
-                                className="text-zinc-400 hover:text-white transition font-medium text-xs cursor-pointer"
+                                key={vibe.key}
+                                onClick={() => handleVibeVote(comment.id, vibe.key)}
+                                title={`React with ${vibe.label} (${vibe.subtitle})`}
+                                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition cursor-pointer ${
+                                  isSelected
+                                    ? 'bg-[#b5ff42]/10 border-[#b5ff42]/50 text-[#b5ff42]'
+                                    : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
+                                }`}
                               >
-                                Reply
+                                <span>{vibe.icon}</span>
+                                <span className="font-semibold">{count}</span>
+                                <span className="text-[10px] text-zinc-500 hidden sm:inline">
+                                  ({vibe.subtitle})
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="flex justify-end pt-1">
+                          <button
+                            onClick={() => {
+                              if (requireLogin()) return;
+                              setActiveReplyTarget(
+                                activeReplyTarget?.commentId === comment.id &&
+                                  activeReplyTarget?.targetAuthor === comment.author
+                                  ? null
+                                  : { commentId: comment.id, targetAuthor: comment.author }
+                              );
+                            }}
+                            className="text-zinc-400 hover:text-white transition font-medium text-xs cursor-pointer"
+                          >
+                            Reply
+                          </button>
+                        </div>
+                      </div>
+
+                      {activeReplyTarget?.commentId === comment.id &&
+                        activeReplyTarget?.targetAuthor === comment.author && (
+                          <form
+                            onSubmit={(e) => handleAddReply(comment.id, comment.author, e)}
+                            className="ml-8 mt-4 space-y-3 bg-black p-4 rounded-xl border border-zinc-800"
+                          >
+                            <div className="text-xs text-zinc-400">
+                              Replying to{' '}
+                              <span className="text-[#b5ff42] font-semibold">
+                                @{comment.author}
+                              </span>
+                            </div>
+                            <input
+                              type="text"
+                              placeholder="Your Fandom Handle..."
+                              value={replyAuthor}
+                              onChange={(e) => setReplyAuthor(e.target.value)}
+                              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 outline-none"
+                              required
+                            />
+                            <textarea
+                              placeholder="Write your reply..."
+                              value={replyText}
+                              onChange={(e) => setReplyText(e.target.value)}
+                              rows={2}
+                              className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-white placeholder-zinc-600 outline-none resize-none"
+                              required
+                            ></textarea>
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setActiveReplyTarget(null)}
+                                className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="submit"
+                                className="bg-white hover:bg-zinc-200 text-black font-semibold px-4 py-1.5 rounded-lg text-xs cursor-pointer"
+                              >
+                                Send Reply
                               </button>
                             </div>
+                          </form>
+                        )}
 
-                            {activeReplyTarget?.commentId === comment.id && activeReplyTarget?.targetAuthor === reply.author && (
-                              <form onSubmit={(e) => handleAddReply(comment.id, reply.author, e)} className="ml-4 mt-3 space-y-3 bg-black p-3 rounded-xl border border-zinc-800">
-                                <div className="text-xs text-zinc-400">
-                                  Replying to <span className="text-[#b5ff42] font-semibold">@{reply.author}</span>
-                                </div>
-                                <input
-                                  type="text"
-                                  placeholder="Your Fandom Handle..."
-                                  value={replyAuthor}
-                                  onChange={(e) => setReplyAuthor(e.target.value)}
-                                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 outline-none"
-                                  required
+                      {comment.replies.length > 0 && (
+                        <div className="ml-8 border-l-2 border-zinc-800/80 pl-4 space-y-4 pt-2">
+                          {comment.replies.map((reply) => (
+                            <div
+                              key={reply.id}
+                              className="space-y-3 bg-black/40 p-4 rounded-xl border border-zinc-900/50"
+                            >
+                              <div className="flex items-center space-x-3">
+                                <img
+                                  src={reply.avatar}
+                                  alt={reply.author}
+                                  className="w-8 h-8 rounded-full border border-zinc-800 bg-zinc-900 object-cover"
                                 />
-                                <textarea
-                                  placeholder="Write your reply..."
-                                  value={replyText}
-                                  onChange={(e) => setReplyText(e.target.value)}
-                                  rows={2}
-                                  className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-white placeholder-zinc-600 outline-none resize-none"
-                                  required
-                                ></textarea>
-                                <div className="flex justify-end gap-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => setActiveReplyTarget(null)}
-                                    className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
-                                  >
-                                    Cancel
-                                  </button>
-                                  <button
-                                    type="submit"
-                                    className="bg-white hover:bg-zinc-200 text-black font-semibold px-4 py-1.5 rounded-lg text-xs cursor-pointer"
-                                  >
-                                    Send Reply
-                                  </button>
+                                <div>
+                                  <span className="font-bold text-xs text-white">
+                                    {reply.author}
+                                  </span>
+                                  <span className="text-[10px] text-zinc-500 block">
+                                    {reply.time}
+                                  </span>
                                 </div>
-                              </form>
-                            )}
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                              </div>
+
+                              <div className="text-zinc-300 text-xs leading-relaxed pl-11 space-y-1">
+                                <span className="inline-block text-[#b5ff42] font-medium mr-1.5">
+                                  @{reply.replyingToAuthor}
+                                </span>
+                                <span>{reply.text}</span>
+                              </div>
+
+                              <div className="flex items-center justify-between pl-11 pt-1">
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {vibeOptions.map((vibe) => {
+                                    const count = reply.vibes[vibe.key] || 0;
+                                    const isSelected = reply.userVotedType === vibe.key;
+
+                                    return (
+                                      <button
+                                        key={vibe.key}
+                                        onClick={() =>
+                                          handleVibeVote(comment.id, vibe.key, reply.id)
+                                        }
+                                        className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] transition cursor-pointer ${
+                                          isSelected
+                                            ? 'bg-[#b5ff42]/10 border-[#b5ff42]/50 text-[#b5ff42]'
+                                            : 'bg-zinc-900/80 border-zinc-800 text-zinc-400 hover:border-zinc-700'
+                                        }`}
+                                      >
+                                        <span>{vibe.icon}</span>
+                                        <span className="font-semibold">{count}</span>
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+
+                                <button
+                                  onClick={() => {
+                                    if (requireLogin()) return;
+                                    setActiveReplyTarget(
+                                      activeReplyTarget?.commentId === comment.id &&
+                                        activeReplyTarget?.targetAuthor === reply.author
+                                        ? null
+                                        : { commentId: comment.id, targetAuthor: reply.author }
+                                    );
+                                  }}
+                                  className="text-zinc-400 hover:text-white transition font-medium text-xs cursor-pointer"
+                                >
+                                  Reply
+                                </button>
+                              </div>
+
+                              {activeReplyTarget?.commentId === comment.id &&
+                                activeReplyTarget?.targetAuthor === reply.author && (
+                                  <form
+                                    onSubmit={(e) =>
+                                      handleAddReply(comment.id, reply.author, e)
+                                    }
+                                    className="ml-4 mt-3 space-y-3 bg-black p-3 rounded-xl border border-zinc-800"
+                                  >
+                                    <div className="text-xs text-zinc-400">
+                                      Replying to{' '}
+                                      <span className="text-[#b5ff42] font-semibold">
+                                        @{reply.author}
+                                      </span>
+                                    </div>
+                                    <input
+                                      type="text"
+                                      placeholder="Your Fandom Handle..."
+                                      value={replyAuthor}
+                                      onChange={(e) => setReplyAuthor(e.target.value)}
+                                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg px-3 py-2 text-xs text-white placeholder-zinc-600 outline-none"
+                                      required
+                                    />
+                                    <textarea
+                                      placeholder="Write your reply..."
+                                      value={replyText}
+                                      onChange={(e) => setReplyText(e.target.value)}
+                                      rows={2}
+                                      className="w-full bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-xs text-white placeholder-zinc-600 outline-none resize-none"
+                                      required
+                                    ></textarea>
+                                    <div className="flex justify-end gap-2">
+                                      <button
+                                        type="button"
+                                        onClick={() => setActiveReplyTarget(null)}
+                                        className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        type="submit"
+                                        className="bg-white hover:bg-zinc-200 text-black font-semibold px-4 py-1.5 rounded-lg text-xs cursor-pointer"
+                                      >
+                                        Send Reply
+                                      </button>
+                                    </div>
+                                  </form>
+                                )}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  ))
+                )}
               </div>
             </div>
           </div>
