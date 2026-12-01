@@ -76,14 +76,14 @@ export default function WriteForUsPortal({ initialPost, onSubmitAction }: WriteF
 
   const seedContent = initialPost?.content || '';
 
-  const initialHtml = (() => {
+const initialHtml = (() => {
     const raw = /<[a-z][\s\S]*>/i.test(seedContent)
       ? seedContent
       : seedContent
           .split(/\n{2,}/)
-          .map((block) => block.trim())
+          .map((block: string) => block.trim())
           .filter(Boolean)
-          .map((block) => `<p>${block.replace(/\n/g, '<br />')}</p>`)
+          .map((block: string) => `<p>${block.replace(/\n/g, '<br />')}</p>`)
           .join('');
     return stripEndingTagFromEditorHtml(raw);
   })();
