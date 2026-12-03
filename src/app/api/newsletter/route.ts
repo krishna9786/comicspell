@@ -50,8 +50,6 @@ export async function POST(req: Request) {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
-          Origin: 'https://www.comicspell.com',
-          Referer: 'https://www.comicspell.com/',
         },
         body: JSON.stringify({
           access_key: WEB3FORMS_ACCESS_KEY,
@@ -65,8 +63,13 @@ export async function POST(req: Request) {
         }),
       });
 
-      const notifyData = await notifyRes.json();
-      console.log('Web3Forms response:', notifyRes.status, notifyData);
+      const rawText = await notifyRes.text();
+      console.log(
+        'Web3Forms status:',
+        notifyRes.status,
+        'body:',
+        rawText.slice(0, 300)
+      );
     } catch (notifyError) {
       console.error('Web3Forms notification failed:', notifyError);
     }
