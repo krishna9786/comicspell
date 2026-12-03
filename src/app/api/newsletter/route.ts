@@ -11,8 +11,6 @@ const ALLOWED_TOPICS = [
   'K-Drama',
 ];
 
-const WEB3FORMS_ACCESS_KEY = '911be565-17b5-42f1-992f-5bc79aab7aca';
-
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -45,33 +43,30 @@ export async function POST(req: Request) {
     `;
 
     try {
-      const notifyRes = await fetch('https://api.web3forms.com/submit', {
+      const notifyRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Accept: 'application/json',
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          access_key: WEB3FORMS_ACCESS_KEY,
+          from: 'Comicspell Newsletter <onboarding@resend.dev>',
+          to: [process.env.NOTIFY_EMAIL || 'krishna97inbox@gmail.com'],
+          replyTo: email,
           subject: `New Comicspell Newsletter Subscriber: ${topics.join(', ')}`,
-          from_name: 'Comicspell Newsletter',
-          email: 'contact@comicspell.com',
-          replyto: email,
-          subscriber_email: email,
-          selected_categories: topics.join(', '),
-          message: `New subscriber: ${email}\nSelected categories: ${topics.join(', ')}`,
+          text: `New subscriber: ${email}\nSelected categories: ${topics.join(', ')}`,
         }),
       });
 
       const rawText = await notifyRes.text();
       console.log(
-        'Web3Forms status:',
+        'Resend status:',
         notifyRes.status,
         'body:',
         rawText.slice(0, 300)
       );
     } catch (notifyError) {
-      console.error('Web3Forms notification failed:', notifyError);
+      console.error('Resend notification failed:', notifyError);
     }
 
     return NextResponse.json({
