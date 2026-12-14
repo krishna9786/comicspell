@@ -15,6 +15,7 @@ export default function Footer() {
   const [emailInput, setEmailInput] = useState('');
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [subscribedTopics, setSubscribedTopics] = useState<string[]>([]);
+  const [subscribedEmail, setSubscribedEmail] = useState('');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
@@ -78,7 +79,8 @@ export default function Footer() {
         return;
       }
 
-      setSubscribedTopics(selectedTopics);
+      setSubscribedEmail(data.email || trimmedEmail);
+      setSubscribedTopics(data.topics || selectedTopics);
       setIsSubscribed(true);
       setIsDropdownOpen(false);
       setEmailInput('');
@@ -109,12 +111,14 @@ export default function Footer() {
             <a
               href="/"
               onClick={handleReload}
-              className="inline-block bg-[#b5ff42] p-2.5 rounded-xl shadow-[0_0_24px_rgba(181,255,66,0.16)] hover:scale-[1.02] transition cursor-pointer"
+              className="inline-flex flex-col items-center gap-1.5 rounded-xl shadow-[0_0_24px_rgba(181,255,66,0.16)] hover:scale-[1.02] transition cursor-pointer"
             >
-              <span className="text-black font-black text-2xl tracking-wider uppercase px-2 block">
-                CS
-              </span>
-              <span className="text-black font-extrabold text-[11px] tracking-widest block text-center uppercase">
+              <img
+                src="/icon.svg"
+                alt="Comicspell"
+                className="h-14 w-auto object-contain rounded-lg"
+              />
+              <span className="text-[#b5ff42] font-extrabold text-[11px] tracking-widest uppercase">
                 Comicspell
               </span>
             </a>
@@ -174,132 +178,189 @@ export default function Footer() {
             </a>
           </div>
 
-          {/* Column 2: Stay Updated with Single-Line Multi-Select Dropdown (Span 4) */}
-          <div className="space-y-4 md:col-span-4 bg-zinc-900/40 border border-zinc-800/80 p-6 rounded-2xl">
-            <div className="space-y-1.5">
-              <span className="text-[10px] uppercase font-bold tracking-widest text-[#b5ff42] bg-[#b5ff42]/10 px-2.5 py-0.5 rounded-full inline-block">
-                Newsletter
-              </span>
-              <h4 className="text-white font-bold text-lg pt-1">Stay Updated</h4>
-              <p className="text-xs text-zinc-400 leading-relaxed">
-                Pick what you love to read and get automatic updates straight to your inbox.
-              </p>
-            </div>
+          {/* Column 2: Stay Updated with Animated Multi-Select & Confirmation (Span 4) */}
+          <div className="relative overflow-hidden md:col-span-4 bg-zinc-900/45 border border-zinc-800/90 hover:border-zinc-700/90 transition-colors p-6 rounded-2xl">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none -top-16 -right-16 absolute h-36 w-36 rounded-full bg-[#b5ff42]/10 blur-2xl"
+            />
 
-            {isSubscribed ? (
-              <div className="bg-[#b5ff42]/10 border border-[#b5ff42]/40 text-[#b5ff42] text-xs p-3.5 rounded-xl space-y-2">
-                <p className="font-semibold">Subscribed! ✨</p>
-                <p className="text-zinc-300 text-[11px]">
-                  Categories saved: {subscribedTopics.join(', ')}
+            <div className="relative z-10 space-y-4">
+              <div className="space-y-1.5">
+                <span className="text-[10px] uppercase font-bold tracking-widest text-[#b5ff42] bg-[#b5ff42]/10 border border-[#b5ff42]/20 px-2.5 py-0.5 rounded-full inline-flex items-center gap-1.5">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#b5ff42] animate-pulse" />
+                  Newsletter
+                </span>
+                <h4 className="text-white font-bold text-lg pt-1">Stay Updated</h4>
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  Pick what you love to read and get automatic updates, recaps, and picks straight to your inbox.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setIsSubscribed(false)}
-                  className="text-[11px] underline text-[#b5ff42] hover:text-white transition cursor-pointer"
-                >
-                  Update categories or another email
-                </button>
               </div>
-            ) : (
-              <form onSubmit={handleSubscribe} noValidate className="space-y-2.5">
-                {/* Single-Line Category Multi-Select Dropdown */}
-                <div ref={dropdownRef} className="relative">
+
+              {isSubscribed ? (
+                <div
+                  role="status"
+                  className="bg-[#b5ff42]/10 border border-[#b5ff42]/40 text-zinc-100 text-xs p-4 rounded-xl space-y-3 animate-[footerPopIn_0.3s_ease-out]"
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#b5ff42] text-black font-bold text-[11px]">
+                      ✓
+                    </span>
+                    <div className="space-y-1">
+                      <p className="font-bold text-[#b5ff42] text-sm">
+                        You&apos;re on the Comicspell list!
+                      </p>
+                      <p className="text-zinc-300 text-[11px] leading-relaxed">
+                        Confirmed for <span className="text-white font-medium">{subscribedEmail}</span>. Watch your inbox for your welcome note.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap gap-1.5">
+                    {subscribedTopics.map((topic) => (
+                      <span
+                        key={topic}
+                        className="rounded-full bg-zinc-950/90 border border-[#b5ff42]/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#b5ff42]"
+                      >
+                        {topic}
+                      </span>
+                    ))}
+                  </div>
+
                   <button
                     type="button"
-                    onClick={() => setIsDropdownOpen((prev) => !prev)}
-                    aria-expanded={isDropdownOpen}
-                    className={`w-full flex items-center justify-between gap-2 bg-zinc-950 border rounded-xl px-3.5 py-2.5 text-xs transition cursor-pointer ${
-                      isDropdownOpen
-                        ? 'border-[#b5ff42] text-white'
-                        : 'border-zinc-800 hover:border-zinc-700'
-                    }`}
+                    onClick={() => setIsSubscribed(false)}
+                    className="text-[11px] font-medium underline underline-offset-4 text-[#b5ff42] hover:text-white transition cursor-pointer"
                   >
-                    <span
-                      className={`truncate ${
-                        selectedTopics.length > 0 ? 'text-white font-medium' : 'text-zinc-500'
+                    Update categories or add another email
+                  </button>
+                </div>
+              ) : (
+                <form onSubmit={handleSubscribe} noValidate className="space-y-2.5">
+                  {/* Single-Line Category Multi-Select Dropdown */}
+                  <div ref={dropdownRef} className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setIsDropdownOpen((prev) => !prev)}
+                      aria-expanded={isDropdownOpen}
+                      className={`w-full flex items-center justify-between gap-2 bg-zinc-950 border rounded-xl px-3.5 py-2.5 text-xs transition cursor-pointer ${
+                        isDropdownOpen
+                          ? 'border-[#b5ff42] text-white ring-1 ring-[#b5ff42]/30'
+                          : 'border-zinc-800 hover:border-zinc-700'
                       }`}
                     >
-                      {dropdownLabel}
-                    </span>
-                    <span className="flex items-center gap-1.5 shrink-0">
-                      {selectedTopics.length > 0 && (
-                        <span className="bg-[#b5ff42] text-black text-[10px] font-bold px-1.5 py-0.5 rounded-full">
-                          {selectedTopics.length}
-                        </span>
-                      )}
-                      <svg
-                        className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${
-                          isDropdownOpen ? 'rotate-180 text-[#b5ff42]' : ''
+                      <span
+                        className={`truncate ${
+                          selectedTopics.length > 0 ? 'text-white font-medium' : 'text-zinc-500'
                         }`}
-                        fill="none"
-                        viewBox="0 0 24 24"
-                        stroke="currentColor"
-                        strokeWidth={2.5}
                       >
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                      </svg>
-                    </span>
-                  </button>
+                        {dropdownLabel}
+                      </span>
+                      <span className="flex items-center gap-1.5 shrink-0">
+                        {selectedTopics.length > 0 && (
+                          <span className="bg-[#b5ff42] text-black text-[10px] font-bold px-1.5 py-0.5 rounded-full transition-transform duration-150">
+                            {selectedTopics.length}
+                          </span>
+                        )}
+                        <svg
+                          className={`w-3.5 h-3.5 text-zinc-400 transition-transform duration-200 ${
+                            isDropdownOpen ? 'rotate-180 text-[#b5ff42]' : ''
+                          }`}
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={2.5}
+                        >
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </span>
+                    </button>
 
-                  {isDropdownOpen && (
-                    <div className="absolute left-0 right-0 mt-1.5 z-30 bg-zinc-950 border border-zinc-800 rounded-xl shadow-2xl p-1.5 space-y-0.5">
-                      {NEWSLETTER_TOPICS.map((topic) => {
-                        const active = selectedTopics.includes(topic);
-                        return (
-                          <button
-                            key={topic}
-                            type="button"
-                            onClick={() => toggleTopic(topic)}
-                            className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition cursor-pointer ${
-                              active
-                                ? 'bg-[#b5ff42]/15 text-[#b5ff42] font-semibold'
-                                : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
-                            }`}
-                          >
-                            <span>{topic}</span>
-                            <span
-                              className={`w-4 h-4 rounded flex items-center justify-center border text-[10px] ${
+                    {isDropdownOpen && (
+                      <div className="absolute left-0 right-0 mt-1.5 z-30 bg-zinc-950 border border-zinc-800 rounded-xl shadow-2xl p-1.5 space-y-0.5 animate-[footerPopIn_0.18s_ease-out]">
+                        {NEWSLETTER_TOPICS.map((topic) => {
+                          const active = selectedTopics.includes(topic);
+                          return (
+                            <button
+                              key={topic}
+                              type="button"
+                              onClick={() => toggleTopic(topic)}
+                              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs transition cursor-pointer ${
                                 active
-                                  ? 'bg-[#b5ff42] border-[#b5ff42] text-black font-bold'
-                                  : 'border-zinc-700'
+                                  ? 'bg-[#b5ff42]/15 text-[#b5ff42] font-semibold'
+                                  : 'text-zinc-300 hover:bg-zinc-900 hover:text-white'
                               }`}
                             >
-                              {active ? '✓' : ''}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
+                              <span>{topic}</span>
+                              <span
+                                className={`w-4 h-4 rounded flex items-center justify-center border text-[10px] transition-colors ${
+                                  active
+                                    ? 'bg-[#b5ff42] border-[#b5ff42] text-black font-bold'
+                                    : 'border-zinc-700'
+                                }`}
+                              >
+                                {active ? '✓' : ''}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="email"
+                      required
+                      aria-label="Email address for newsletter"
+                      placeholder="Enter your email"
+                      value={emailInput}
+                      onChange={(e) => {
+                        setEmailInput(e.target.value);
+                        if (errorMsg) setErrorMsg(null);
+                      }}
+                      className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#b5ff42] focus:ring-1 focus:ring-[#b5ff42]/30 transition"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isSubmitting}
+                      className="shrink-0 inline-flex items-center justify-center gap-1.5 bg-[#b5ff42] text-black font-bold text-xs px-4 py-2.5 rounded-xl hover:brightness-105 disabled:opacity-60 transition cursor-pointer active:scale-[0.98]"
+                    >
+                      {isSubmitting && (
+                        <span className="h-3.5 w-3.5 rounded-full border-2 border-black/30 border-t-black animate-spin" />
+                      )}
+                      {isSubmitting ? 'Saving...' : 'Join'}
+                    </button>
+                  </div>
+
+                  {errorMsg && (
+                    <p
+                      role="alert"
+                      className="text-[11px] text-rose-400 bg-rose-950/30 border border-rose-500/25 rounded-lg px-2.5 py-1.5 animate-[footerPopIn_0.2s_ease-out]"
+                    >
+                      {errorMsg}
+                    </p>
                   )}
-                </div>
 
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <input
-                    type="email"
-                    required
-                    aria-label="Email address for newsletter"
-                    placeholder="Enter your email"
-                    value={emailInput}
-                    onChange={(e) => {
-                      setEmailInput(e.target.value);
-                      if (errorMsg) setErrorMsg(null);
-                    }}
-                    className="flex-1 min-w-0 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder:text-zinc-500 focus:outline-none focus:border-[#b5ff42] transition"
-                  />
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="shrink-0 bg-[#b5ff42] text-black font-bold text-xs px-4 py-2.5 rounded-xl hover:brightness-105 disabled:opacity-60 transition cursor-pointer active:scale-[0.99]"
-                  >
-                    {isSubmitting ? 'Saving...' : 'Join'}
-                  </button>
-                </div>
+                  <p className="text-[10px] text-zinc-500">
+                    No spam. Only your selected topics—update anytime.
+                  </p>
+                </form>
+              )}
+            </div>
 
-                {errorMsg && (
-                  <p className="text-[11px] text-rose-400">{errorMsg}</p>
-                )}
-              </form>
-            )}
+            <style jsx>{`
+              @keyframes footerPopIn {
+                from {
+                  opacity: 0;
+                  transform: translateY(6px) scale(0.99);
+                }
+                to {
+                  opacity: 1;
+                  transform: translateY(0) scale(1);
+                }
+              }
+            `}</style>
           </div>
 
           {/* Column 3-5: Company, Careers, Legal Links (Span 5) */}

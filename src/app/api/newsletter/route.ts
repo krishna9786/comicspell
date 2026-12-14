@@ -11,6 +11,15 @@ const ALLOWED_TOPICS = [
   'K-Drama',
 ];
 
+function escapeHtml(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 export async function POST(req: Request) {
   try {
     const body = await req.json();
@@ -42,6 +51,18 @@ export async function POST(req: Request) {
       DO UPDATE SET topics = EXCLUDED.topics
     `;
 
+    const fromAddress =
+      process.env.RESEND_FROM_EMAIL ||
+      'Comicspell Newsletter <onboarding@resend.dev>';
+    const notifyEmail = process.env.NOTIFY_EMAIL || 'krishna97inbox@gmail.com';
+    const topicsText = topics.join(', ');
+    const topicBadgesHtml = topics
+      .map(
+        (topic: string) =>
+          `<span style="display:inline-block;margin:2px 6px 2px 0;padding:4px 10px;border-radius:999px;background:#1e293b;color:#f8fafc;font-size:12px;font-weight:600;border:1px solid #334155;">${escapeHtml(topic)}</span>`
+      )
+      .join('');
+
     try {
       const notifyRes = await fetch('https://api.resend.com/emails', {
         method: 'POST',
@@ -50,29 +71,84 @@ export async function POST(req: Request) {
           Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          from: 'Comicspell Newsletter <onboarding@resend.dev>',
-          to: [process.env.NOTIFY_EMAIL || 'krishna97inbox@gmail.com'],
+          from: fromAddress,
+          to: [notifyEmail],
           replyTo: email,
-          subject: `New Comicspell Newsletter Subscriber: ${topics.join(', ')}`,
-          text: `New subscriber: ${email}\nSelected categories: ${topics.join(', ')}`,
+          subject: `New Comicspell Newsletter Subscriber: ${topicsText}`,
+          text: `New subscriber: ${email}\nSelected categories: ${topicsText}`,
         }),
       });
 
       const rawText = await notifyRes.text();
       console.log(
-        'Resend status:',
+        'Resend owner notify status:',
         notifyRes.status,
         'body:',
         rawText.slice(0, 300)
       );
     } catch (notifyError) {
-      console.error('Resend notification failed:', notifyError);
+      console.error('Resend owner notification failed:', notifyError);
+    }
+
+    let welcomeSent = false;
+    try {
+      const welcomeRes = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+        },
+        body: JSON.stringify({
+          from: fromAddress,
+          to: [email],
+          subject: 'You’re in — Welcome to the Comicspell Dispatch',
+          text: [
+            'Welcome to Comicspell!',
+            '',
+            `Your subscription is active for: ${topicsText}.`,
+            'Expect curated breakdowns, reviews, and highlights across comics, anime, film, and series.',
+            '',
+            'Explore more at https://www.comicspell.com',
+          ].join('\n'),
+          html: `
+            <div style="background:#090d16;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f8fafc;">
+              <div style="max-width:540px;margin:0 auto;background:#111827;border:1px solid #1f2937;border-radius:16px;padding:28px;">
+                <p style="margin:0 0 8px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#38bdf8;font-weight:700;">Comicspell Dispatch</p>
+                <h1 style="margin:0 0 12px;font-size:24px;line-height:1.25;color:#ffffff;">You’re officially on the list.</h1>
+                <p style="margin:0 0 20px;font-size:15px;line-height:1.6;color:#cbd5e1;">
+                  Thanks for subscribing to <strong style="color:#ffffff;">Comicspell</strong>. We’ll send sharp picks, deep dives, and updates tailored to the universes you follow:
+                </p>
+                <div style="margin:0 0 24px;">${topicBadgesHtml}</div>
+                <a href="https://www.comicspell.com" style="display:inline-block;padding:11px 18px;border-radius:10px;background:#ffffff;color:#090d16;font-size:14px;font-weight:600;text-decoration:none;">
+                  Visit Comicspell
+                </a>
+                <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #1f2937;font-size:12px;color:#64748b;">
+                  Subscribed as ${escapeHtml(email)} · You can update your topics anytime by resubmitting on the site.
+                </p>
+              </div>
+            </div>
+          `,
+        }),
+      });
+
+      const welcomeText = await welcomeRes.text();
+      welcomeSent = welcomeRes.ok;
+      console.log(
+        'Resend welcome status:',
+        welcomeRes.status,
+        'body:',
+        welcomeText.slice(0, 300)
+      );
+    } catch (welcomeError) {
+      console.error('Resend welcome email failed:', welcomeError);
     }
 
     return NextResponse.json({
       success: true,
       email,
       topics,
+      welcomeSent,
+      message: `You’re subscribed to ${topicsText}. Fresh picks and stories are on the way.`,
     });
   } catch (error) {
     console.error('Newsletter error:', error);

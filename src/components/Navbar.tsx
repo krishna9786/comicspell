@@ -33,15 +33,16 @@ export default function Navbar() {
   return (
     <>
       <div className="sticky top-0 z-50 w-full flex flex-col">
-        <header className="flex justify-between items-center px-6 py-0 relative bg-black/95 backdrop-blur border-b border-zinc-900 shadow-md w-full">
+        <header className="flex justify-between items-center min-h-[64px] px-6 py-1 relative bg-black/95 backdrop-blur border-b border-zinc-900 shadow-md w-full">
           <div className="absolute inset-0 flex -z-10">
             <div className="w-1/2 bg-[#b5ff42]"></div>
             <div className="w-1/2 bg-black"></div>
           </div>
 
           <div className="relative z-10 flex items-center py-2">
-            <button 
+            <button
               onClick={() => setIsMenuOpen(true)}
+              aria-label="Open menu"
               className="text-black text-2xl focus:outline-none cursor-pointer p-1 rounded hover:bg-black/10 transition"
             >
               &#9776;
@@ -49,10 +50,12 @@ export default function Navbar() {
           </div>
 
           <div className="absolute left-1/2 transform -translate-x-1/2 z-10 h-full flex items-center">
-            <Link href="/" onClick={handleReload} className="cursor-pointer block h-full flex items-center">
-              <span className="font-black tracking-wider text-5xl uppercase bg-black text-[#b5ff42] px-5 h-full flex items-center justify-center leading-none">
-                CS
-              </span>
+            <Link href="/" onClick={handleReload} className="cursor-pointer h-full flex items-center">
+              <img
+                src="/icon.svg"
+                alt="Comicspell"
+                className="h-16 sm:h-[64px] w-auto object-contain"
+              />
             </Link>
           </div>
 
@@ -67,15 +70,15 @@ export default function Navbar() {
 
             {isSignedIn && user ? (
               <div className="relative">
-                <button 
+                <button
                   onClick={() => setDropdownOpen(!dropdownOpen)}
                   className="flex items-center focus:outline-none cursor-pointer"
                 >
-                  <Image 
-                    src={user.imageUrl} 
-                    alt="Profile" 
-                    width={36} 
-                    height={36} 
+                  <Image
+                    src={user.imageUrl}
+                    alt="Profile"
+                    width={36}
+                    height={36}
                     unoptimized
                     className="rounded-full border-2 border-[#b5ff42] object-cover hover:scale-105 transition-all shadow-[0_0_10px_rgba(181,255,66,0.4)]"
                   />
@@ -87,17 +90,17 @@ export default function Navbar() {
                       <p className="text-[10px] text-[#b5ff42] font-extrabold uppercase tracking-widest">Account</p>
                       <p className="text-xs text-gray-300 truncate font-mono mt-0.5">{user.primaryEmailAddress?.emailAddress}</p>
                     </div>
-                    
+
                     <div className="py-1">
-                      <Link 
-                        href="/user-profile" 
+                      <Link
+                        href="/user-profile"
                         className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-200 hover:bg-[#1a2e05] hover:text-[#b5ff42] transition-colors"
                         onClick={() => setDropdownOpen(false)}
                       >
                         <span>⚙️</span> My Profile
                       </Link>
-                      <Link 
-                        href="/bookmarks" 
+                      <Link
+                        href="/bookmarks"
                         className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-200 hover:bg-[#1a2e05] hover:text-[#b5ff42] transition-colors"
                         onClick={() => setDropdownOpen(false)}
                       >
@@ -106,8 +109,8 @@ export default function Navbar() {
                     </div>
 
                     <div className="border-t border-zinc-800 pt-1">
-                      <button 
-                        onClick={() => signOut()} 
+                      <button
+                        onClick={() => signOut()}
                         className="w-full flex items-center gap-2 text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer font-semibold"
                       >
                         <span>🚪</span> Log out
@@ -139,7 +142,7 @@ export default function Navbar() {
       {/* Slide-out Left Navigation Drawer */}
       {isMenuOpen && (
         <div className="fixed inset-0 z-50 flex">
-          <div 
+          <div
             className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
             onClick={() => setIsMenuOpen(false)}
           ></div>
@@ -147,15 +150,18 @@ export default function Navbar() {
           <div className="relative w-80 max-w-full bg-[#121212] border-r border-zinc-800 text-white h-full flex flex-col z-10 shadow-2xl animate-in slide-in-from-left duration-300">
             <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-800">
               <div className="flex items-center space-x-3">
-                <span className="font-black tracking-wider text-xl uppercase bg-black text-[#b5ff42] px-2.5 py-1 rounded">
-                  CS
-                </span>
+                <img
+                  src="/icon.svg"
+                  alt="Comicspell"
+                  className="h-9 w-auto object-contain rounded"
+                />
                 <span className="font-extrabold text-sm tracking-widest text-[#b5ff42] uppercase">
                   Comicspell
                 </span>
               </div>
-              <button 
+              <button
                 onClick={() => setIsMenuOpen(false)}
+                aria-label="Close menu"
                 className="text-zinc-400 hover:text-white text-xl font-bold p-1 rounded-lg hover:bg-zinc-800 transition cursor-pointer"
               >
                 &#x2715;
@@ -193,11 +199,11 @@ export default function Navbar() {
                 <p className="text-[11px] font-extrabold uppercase tracking-widest text-zinc-500">Quick Links</p>
                 <nav className="flex flex-col space-y-2 text-sm font-medium">
                   <Link href="/about" onClick={() => setIsMenuOpen(false)} className="text-zinc-300 hover:text-[#b5ff42] transition py-1">About Us</Link>
-                  <Link 
-                    href="/write-for-us" 
-                    target="_blank" 
-                    rel="noopener noreferrer" 
-                    onClick={() => setIsMenuOpen(false)} 
+                  <Link
+                    href="/write-for-us"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => setIsMenuOpen(false)}
                     className="text-[#b5ff42] font-semibold transition py-1 flex items-center justify-between"
                   >
                     <span>Write For Us</span>
