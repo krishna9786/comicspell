@@ -1,4 +1,4 @@
-// src/app/sign-in/[[...sign-in]]/page.tsx
+// src/app/(main)/sign-in/[[...sign-in]]/page.tsx
 'use client';
 
 import { useEffect, useRef } from 'react';
@@ -17,8 +17,7 @@ interface Snowflake {
 }
 
 export default function Page() {
-  const { isLoaded, isSignedIn } = useAuth();
-  const didRedirectRef = useRef(false);
+  const { isLoaded } = useAuth();
   const spotlightRef = useRef<HTMLDivElement>(null);
   const snowCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -137,30 +136,6 @@ export default function Page() {
       window.removeEventListener('resize', resize);
     };
   }, []);
-
-  useEffect(() => {
-    if (!isLoaded || !isSignedIn || didRedirectRef.current) return;
-    didRedirectRef.current = true;
-
-    const params = new URLSearchParams(window.location.search);
-    const redirectParam = params.get('redirect_url');
-    let target = '/write-for-us';
-
-    if (redirectParam) {
-      try {
-        const parsed = new URL(redirectParam, window.location.origin);
-        if (parsed.origin === window.location.origin && !parsed.pathname.startsWith('/sign-in')) {
-          target = `${parsed.pathname}${parsed.search}${parsed.hash}`;
-        }
-      } catch {
-        if (redirectParam.startsWith('/') && !redirectParam.startsWith('/sign-in')) {
-          target = redirectParam;
-        }
-      }
-    }
-
-    window.location.replace(target);
-  }, [isLoaded, isSignedIn]);
 
   return (
     <div className="relative flex flex-col items-center justify-center min-h-[85vh] px-4 py-12 bg-[#020203] text-[#f5f5f7] overflow-hidden">
@@ -360,8 +335,6 @@ export default function Page() {
       <div className="auth-shell relative z-10 flex flex-col items-center w-full max-w-[400px]">
         {!isLoaded ? (
           <p className="text-sm text-[#c7c7d1]">Loading...</p>
-        ) : isSignedIn ? (
-          <p className="text-sm text-[#c7c7d1]">Redirecting...</p>
         ) : (
           <SignIn
             path="/sign-in"
