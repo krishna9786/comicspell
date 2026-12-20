@@ -18,6 +18,7 @@ interface Snowflake {
 
 export default function Page() {
   const { isLoaded, isSignedIn } = useAuth();
+  const didRedirectRef = useRef(false);
   const spotlightRef = useRef<HTMLDivElement>(null);
   const snowCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -138,19 +139,21 @@ export default function Page() {
   }, []);
 
   useEffect(() => {
-    if (!isLoaded || !isSignedIn) return;
+    if (!isLoaded || !isSignedIn || didRedirectRef.current) return;
+    didRedirectRef.current = true;
+
     const params = new URLSearchParams(window.location.search);
     const redirectParam = params.get('redirect_url');
-    let target = '/';
+    let target = '/write-for-us';
 
     if (redirectParam) {
       try {
         const parsed = new URL(redirectParam, window.location.origin);
-        if (parsed.origin === window.location.origin) {
+        if (parsed.origin === window.location.origin && !parsed.pathname.startsWith('/sign-in')) {
           target = `${parsed.pathname}${parsed.search}${parsed.hash}`;
         }
       } catch {
-        if (redirectParam.startsWith('/')) {
+        if (redirectParam.startsWith('/') && !redirectParam.startsWith('/sign-in')) {
           target = redirectParam;
         }
       }
@@ -355,14 +358,16 @@ export default function Page() {
 
       {/* Auth Container */}
       <div className="auth-shell relative z-10 flex flex-col items-center w-full max-w-[400px]">
-        {isSignedIn ? (
+        {!isLoaded ? (
+          <p className="text-sm text-[#c7c7d1]">Loading...</p>
+        ) : isSignedIn ? (
           <p className="text-sm text-[#c7c7d1]">Redirecting...</p>
         ) : (
           <SignIn
             path="/sign-in"
             routing="path"
             signUpUrl="/sign-up"
-            fallbackRedirectUrl="/"
+            fallbackRedirectUrl="/write-for-us"
             appearance={{
               variables: {
                 colorPrimary: '#b5ff42',
