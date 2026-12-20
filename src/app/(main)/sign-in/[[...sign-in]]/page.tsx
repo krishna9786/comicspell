@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { SignIn } from '@clerk/nextjs';
+import { SignIn, useAuth } from '@clerk/nextjs';
 
 interface Snowflake {
   x: number;
@@ -17,6 +17,7 @@ interface Snowflake {
 }
 
 export default function Page() {
+  const { isLoaded, isSignedIn } = useAuth();
   const spotlightRef = useRef<HTMLDivElement>(null);
   const snowCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -47,7 +48,7 @@ export default function Page() {
     let time = 0;
 
     const createFlake = (randomY = true): Snowflake => {
-      const depth = Math.random(); // 0 = far/tiny, 1 = close/larger
+      const depth = Math.random();
       return {
         x: Math.random() * width,
         y: randomY ? Math.random() * height : -12,
@@ -135,6 +136,28 @@ export default function Page() {
       window.removeEventListener('resize', resize);
     };
   }, []);
+
+  useEffect(() => {
+    if (!isLoaded || !isSignedIn) return;
+    const params = new URLSearchParams(window.location.search);
+    const redirectParam = params.get('redirect_url');
+    let target = '/';
+
+    if (redirectParam) {
+      try {
+        const parsed = new URL(redirectParam, window.location.origin);
+        if (parsed.origin === window.location.origin) {
+          target = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+        }
+      } catch {
+        if (redirectParam.startsWith('/')) {
+          target = redirectParam;
+        }
+      }
+    }
+
+    window.location.replace(target);
+  }, [isLoaded, isSignedIn]);
 
   return (
     <div className="relative flex flex-col items-center justify-center min-h-[85vh] px-4 py-12 bg-[#020203] text-[#f5f5f7] overflow-hidden">
@@ -332,24 +355,29 @@ export default function Page() {
 
       {/* Auth Container */}
       <div className="auth-shell relative z-10 flex flex-col items-center w-full max-w-[400px]">
-        <SignIn
-          path="/sign-in"
-          routing="path"
-          signUpUrl="/sign-up"
-          appearance={{
-            variables: {
-              colorPrimary: '#b5ff42',
-              colorBackground: 'transparent',
-              borderRadius: '0.75rem',
-              fontFamily: 'inherit',
-            },
-            elements: {
-              rootBox: 'w-full flex justify-center',
-              card: 'w-full shadow-none',
-              footer: 'bg-transparent border-t border-white/10',
-            },
-          }}
-        />
+        {isSignedIn ? (
+          <p className="text-sm text-[#c7c7d1]">Redirecting...</p>
+        ) : (
+          <SignIn
+            path="/sign-in"
+            routing="path"
+            signUpUrl="/sign-up"
+            fallbackRedirectUrl="/"
+            appearance={{
+              variables: {
+                colorPrimary: '#b5ff42',
+                colorBackground: 'transparent',
+                borderRadius: '0.75rem',
+                fontFamily: 'inherit',
+              },
+              elements: {
+                rootBox: 'w-full flex justify-center',
+                card: 'w-full shadow-none',
+                footer: 'bg-transparent border-t border-white/10',
+              },
+            }}
+          />
+        )}
       </div>
     </div>
   );

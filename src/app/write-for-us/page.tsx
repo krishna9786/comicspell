@@ -1,4 +1,4 @@
-// src/components/WriteForUsSubmitWrapper.tsx
+// src/app/write-for-us/page.tsx
 'use client';
 
 import React from 'react';
