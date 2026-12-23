@@ -7,6 +7,7 @@ import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigat
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Post } from '@/lib/types';
+import { uploadImage } from '@/lib/upload-image';
 
 type ProfileLink = { id?: string; slug: string; name: string; avatar: string };
 
@@ -231,17 +232,10 @@ function UserProfile() {
   }
 
   async function uploadImageFile(file: File): Promise<string | null> {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    const res = await fetch('/api/upload', {
-      method: 'POST',
-      body: formData,
-    });
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data.url || data.fileUrl || data.imageUrl || null;
+    const { url, error } = await uploadImage(file);
+    if (url) return url;
+    alert(error);
+    return null;
   }
 
   // Load public profile + live followers/following + contact info
@@ -465,6 +459,8 @@ function UserProfile() {
       if (uploadedUrl) {
         setProfileCoverUrl(uploadedUrl);
         await persistProfile({ coverUrl: uploadedUrl });
+      } else {
+        setCoverPhoto(null);
       }
     } catch (err) {
       console.error('Cover upload failed:', err);
