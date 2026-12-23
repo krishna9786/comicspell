@@ -8,6 +8,7 @@ import { useAuth, useUser } from '@clerk/nextjs';
 import React from 'react';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
 import { categoryHref } from '@/lib/slug';
+import { vibeOptions } from '@/lib/vibes';
 import type { Post } from '@/lib/types';
 
 const DEFAULT_HERO_IMAGE =
@@ -162,16 +163,6 @@ function renderArticleBody(rawContent: string) {
   });
 }
 
-const vibeOptions = [
-  { key: 'kdrama', label: 'Finger Heart', icon: '🫰', subtitle: 'K-Drama' },
-  { key: 'anime', label: 'Straw Hat', icon: '👒', subtitle: 'Anime' },
-  { key: 'marvel', label: 'Web Shooter', icon: '🕸️', subtitle: 'Marvel' },
-  { key: 'dc', label: 'Bat-Signal', icon: '🦇', subtitle: 'DC Comics' },
-  { key: 'handheart', label: 'Hand Heart', icon: '🫶', subtitle: 'Love' },
-  { key: 'redheart', label: 'Red Heart', icon: '❤️', subtitle: 'Classic' },
-  { key: 'angry', label: 'Angry', icon: '😤', subtitle: 'Angry' },
-];
-
 function createEmptyVibes(): Record<string, number> {
   return vibeOptions.reduce((acc, vibe) => {
     acc[vibe.key] = 0;
@@ -180,34 +171,53 @@ function createEmptyVibes(): Record<string, number> {
 }
 
 type ReplyType = {
-  id: number | string;
+  id: number;
   author: string;
   avatar: string;
   text: string;
   time: string;
   vibes: Record<string, number>;
   userVotedType: string | null;
-  parentId: number | string;
   replyingToAuthor: string;
 };
 
-type CommentType = {
-  id: number | string;
-  author: string;
-  avatar: string;
-  text: string;
-  time: string;
-  vibes: Record<string, number>;
-  userVotedType: string | null;
-  replies: ReplyType[];
-};
+type CommentType = Omit<ReplyType, 'replyingToAuthor'> & { replies: ReplyType[] };
 
 type ApiComment = {
   id: number;
+  parent_id: number | null;
+  reply_to_name: string | null;
   author_name: string;
   body: string;
   created_at: string;
+  vibes: Record<string, number>;
+  user_vibe: string | null;
 };
+
+function toComment(c: ApiComment) {
+  return {
+    id: c.id,
+    author: c.author_name,
+    avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(c.author_name)}`,
+    text: c.body,
+    time: new Date(c.created_at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+    vibes: { ...createEmptyVibes(), ...c.vibes },
+    userVotedType: c.user_vibe,
+  };
+}
+
+/** The API lists newest first; replies read oldest first under their comment. */
+function buildThreads(list: ApiComment[]): CommentType[] {
+  return list
+    .filter((c) => c.parent_id === null)
+    .map((c) => ({
+      ...toComment(c),
+      replies: list
+        .filter((r) => r.parent_id === c.id)
+        .reverse()
+        .map((r) => ({ ...toComment(r), replyingToAuthor: r.reply_to_name || c.author_name })),
+    }));
+}
 
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = React.use(params);
@@ -251,10 +261,8 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   const defaultHandle = user?.username || user?.firstName || user?.fullName || '';
   const authorName = typedAuthorName ?? defaultHandle;
   const replyAuthor = typedReplyAuthor ?? defaultHandle;
-  const [activeReplyTarget, setActiveReplyTarget] = useState<{
-    commentId: number | string;
-    targetAuthor: string;
-  } | null>(null);
+  const [replyTargetId, setReplyTargetId] = useState<number | null>(null);
+  const [isSendingReply, setIsSendingReply] = useState(false);
   const [replyText, setReplyText] = useState('');
 
   const commentsCount = comments.reduce((acc, c) => acc + 1 + c.replies.length, 0);
@@ -322,29 +330,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           cache: 'no-store',
         });
         if (commentsRes.ok && active) {
-          const commentsData = await commentsRes.json();
-          const list = Array.isArray(commentsData)
-            ? commentsData
-            : commentsData.comments || [];
-          setComments(
-            list.map((c: ApiComment) => ({
-              id: c.id,
-              author: c.author_name,
-              avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(
-                c.author_name
-              )}`,
-              text: c.body,
-              time: c.created_at
-                ? new Date(c.created_at).toLocaleDateString('en-GB', {
-                    day: 'numeric',
-                    month: 'short',
-                  })
-                : 'Just now',
-              vibes: createEmptyVibes(),
-              userVotedType: null,
-              replies: [],
-            }))
-          );
+          setComments(buildThreads(await commentsRes.json()));
         }
       } catch (err) {
         console.error('Failed to load post or engagement:', err);
@@ -453,7 +439,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
         const created = await res.json();
         const savedComment = created.comment || created;
         const commentObj: CommentType = {
-          id: savedComment.id ?? Date.now(),
+          id: savedComment.id,
           author: savedComment.author_name || trimmedAuthor,
           avatar: fallbackAvatar,
           text: savedComment.body || trimmedBody,
@@ -473,94 +459,92 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
     }
   };
 
-  const handleAddReply = (
-    commentId: number | string,
-    targetAuthor: string,
-    e: React.FormEvent
-  ) => {
+  const handleAddReply = async (commentId: number, targetId: number, e: React.FormEvent) => {
     e.preventDefault();
-    if (requireLogin()) return;
+    if (requireLogin() || isSendingReply) return;
     if (!replyText.trim() || !replyAuthor.trim()) return;
+    setIsSendingReply(true);
 
-    const initialVibes = createEmptyVibes();
-    initialVibes['marvel'] = 1;
+    try {
+      const res = await fetch(`/api/posts/${encodeURIComponent(slug)}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          author_name: replyAuthor.trim(),
+          body: replyText.trim(),
+          reply_to_id: targetId,
+        }),
+      });
+      if (!res.ok) throw new Error(`Reply failed with status ${res.status}`);
 
-    const newReply: ReplyType = {
-      id: Date.now(),
-      author: replyAuthor.trim(),
-      avatar:
-        user?.imageUrl || `https://api.dicebear.com/7.x/bottts/svg?seed=${replyAuthor.trim()}`,
-      text: replyText.trim(),
-      time: 'Just now',
-      vibes: initialVibes,
-      userVotedType: 'marvel',
-      parentId: commentId,
-      replyingToAuthor: targetAuthor,
-    };
-
-    setComments(
-      comments.map((c) => {
-        if (c.id === commentId) {
-          return { ...c, replies: [...c.replies, newReply] };
-        }
-        return c;
-      })
-    );
-
-    setReplyText('');
-    setActiveReplyTarget(null);
+      const saved = await res.json();
+      const newReply: ReplyType = {
+        id: saved.id,
+        author: saved.author_name,
+        avatar:
+          user?.imageUrl ||
+          `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(saved.author_name)}`,
+        text: saved.body,
+        time: 'Just now',
+        vibes: createEmptyVibes(),
+        userVotedType: null,
+        replyingToAuthor: saved.reply_to_name,
+      };
+      setComments((prev) =>
+        prev.map((c) => (c.id === commentId ? { ...c, replies: [...c.replies, newReply] } : c))
+      );
+      setReplyText('');
+      setReplyTargetId(null);
+    } catch (err) {
+      console.error('Failed to post reply:', err);
+      alert('Could not post your reply. Please try again.');
+    } finally {
+      setIsSendingReply(false);
+    }
   };
 
-  const handleVibeVote = (
-    commentId: number | string,
-    vibeKey: string,
-    replyId?: number | string
+  const pendingVotesRef = useRef(new Set<number>());
+
+  const handleVibeVote = async (
+    target: Pick<ReplyType, 'id' | 'vibes' | 'userVotedType'>,
+    vibeKey: string
   ) => {
-    if (requireLogin()) return;
+    if (requireLogin() || pendingVotesRef.current.has(target.id)) return;
+    pendingVotesRef.current.add(target.id);
 
-    setComments(
-      comments.map((c) => {
-        if (!replyId && c.id === commentId) {
-          const prevVoted = c.userVotedType;
-          const newVibes: Record<string, number> = { ...c.vibes };
+    const setVotes = (vibes: Record<string, number>, userVotedType: string | null) => {
+      const update = <T extends { id: number }>(item: T): T =>
+        item.id === target.id ? { ...item, vibes, userVotedType } : item;
+      setComments((prev) =>
+        prev.map((c) => ({ ...update(c), replies: c.replies.map((r) => update(r)) }))
+      );
+    };
 
-          if (prevVoted === vibeKey) {
-            newVibes[vibeKey] = Math.max(0, (newVibes[vibeKey] || 0) - 1);
-            return { ...c, userVotedType: null, vibes: newVibes };
-          } else {
-            if (prevVoted) {
-              newVibes[prevVoted] = Math.max(0, (newVibes[prevVoted] || 0) - 1);
-            }
-            newVibes[vibeKey] = (newVibes[vibeKey] || 0) + 1;
-            return { ...c, userVotedType: vibeKey, vibes: newVibes };
-          }
+    const previous = target.userVotedType;
+    const next = previous === vibeKey ? null : vibeKey;
+    const nextVibes = { ...target.vibes };
+    if (previous) nextVibes[previous] = Math.max(0, (nextVibes[previous] || 0) - 1);
+    if (next) nextVibes[next] = (nextVibes[next] || 0) + 1;
+    setVotes(nextVibes, next);
+
+    try {
+      const res = await fetch(
+        `/api/posts/${encodeURIComponent(slug)}/comments/${target.id}/reaction`,
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ reaction: next }),
         }
-
-        if (replyId && c.id === commentId) {
-          const updatedReplies = c.replies.map((r) => {
-            if (r.id === replyId) {
-              const prevVoted = r.userVotedType;
-              const newVibes: Record<string, number> = { ...r.vibes };
-
-              if (prevVoted === vibeKey) {
-                newVibes[vibeKey] = Math.max(0, (newVibes[vibeKey] || 0) - 1);
-                return { ...r, userVotedType: null, vibes: newVibes };
-              } else {
-                if (prevVoted) {
-                  newVibes[prevVoted] = Math.max(0, (newVibes[prevVoted] || 0) - 1);
-                }
-                newVibes[vibeKey] = (newVibes[vibeKey] || 0) + 1;
-                return { ...r, userVotedType: vibeKey, vibes: newVibes };
-              }
-            }
-            return r;
-          });
-          return { ...c, replies: updatedReplies };
-        }
-
-        return c;
-      })
-    );
+      );
+      if (!res.ok) throw new Error(`Reaction failed with status ${res.status}`);
+      const saved = await res.json();
+      setVotes({ ...createEmptyVibes(), ...saved.vibes }, saved.user_vibe);
+    } catch (err) {
+      console.error('Failed to save reaction:', err);
+      setVotes(target.vibes, previous);
+    } finally {
+      pendingVotesRef.current.delete(target.id);
+    }
   };
 
   const formattedTitle =
@@ -858,7 +842,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                             return (
                               <button
                                 key={vibe.key}
-                                onClick={() => handleVibeVote(comment.id, vibe.key)}
+                                onClick={() => handleVibeVote(comment, vibe.key)}
                                 title={`React with ${vibe.label} (${vibe.subtitle})`}
                                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs transition cursor-pointer ${
                                   isSelected
@@ -880,12 +864,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                           <button
                             onClick={() => {
                               if (requireLogin()) return;
-                              setActiveReplyTarget(
-                                activeReplyTarget?.commentId === comment.id &&
-                                  activeReplyTarget?.targetAuthor === comment.author
-                                  ? null
-                                  : { commentId: comment.id, targetAuthor: comment.author }
-                              );
+                              setReplyTargetId(replyTargetId === comment.id ? null : comment.id);
                             }}
                             className="text-zinc-400 hover:text-white transition font-medium text-xs cursor-pointer"
                           >
@@ -894,10 +873,9 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                         </div>
                       </div>
 
-                      {activeReplyTarget?.commentId === comment.id &&
-                        activeReplyTarget?.targetAuthor === comment.author && (
+                      {replyTargetId === comment.id && (
                           <form
-                            onSubmit={(e) => handleAddReply(comment.id, comment.author, e)}
+                            onSubmit={(e) => handleAddReply(comment.id, comment.id, e)}
                             className="ml-8 mt-4 space-y-3 bg-black p-4 rounded-xl border border-zinc-800"
                           >
                             <div className="text-xs text-zinc-400">
@@ -925,13 +903,14 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                             <div className="flex justify-end gap-2">
                               <button
                                 type="button"
-                                onClick={() => setActiveReplyTarget(null)}
+                                onClick={() => setReplyTargetId(null)}
                                 className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
                               >
                                 Cancel
                               </button>
                               <button
                                 type="submit"
+                                disabled={isSendingReply}
                                 className="bg-white hover:bg-zinc-200 text-black font-semibold px-4 py-1.5 rounded-lg text-xs cursor-pointer"
                               >
                                 Send Reply
@@ -979,9 +958,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                                     return (
                                       <button
                                         key={vibe.key}
-                                        onClick={() =>
-                                          handleVibeVote(comment.id, vibe.key, reply.id)
-                                        }
+                                        onClick={() => handleVibeVote(reply, vibe.key)}
                                         className={`flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] transition cursor-pointer ${
                                           isSelected
                                             ? 'bg-[#b5ff42]/10 border-[#b5ff42]/50 text-[#b5ff42]'
@@ -998,12 +975,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                                 <button
                                   onClick={() => {
                                     if (requireLogin()) return;
-                                    setActiveReplyTarget(
-                                      activeReplyTarget?.commentId === comment.id &&
-                                        activeReplyTarget?.targetAuthor === reply.author
-                                        ? null
-                                        : { commentId: comment.id, targetAuthor: reply.author }
-                                    );
+                                    setReplyTargetId(replyTargetId === reply.id ? null : reply.id);
                                   }}
                                   className="text-zinc-400 hover:text-white transition font-medium text-xs cursor-pointer"
                                 >
@@ -1011,12 +983,9 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                                 </button>
                               </div>
 
-                              {activeReplyTarget?.commentId === comment.id &&
-                                activeReplyTarget?.targetAuthor === reply.author && (
+                              {replyTargetId === reply.id && (
                                   <form
-                                    onSubmit={(e) =>
-                                      handleAddReply(comment.id, reply.author, e)
-                                    }
+                                    onSubmit={(e) => handleAddReply(comment.id, reply.id, e)}
                                     className="ml-4 mt-3 space-y-3 bg-black p-3 rounded-xl border border-zinc-800"
                                   >
                                     <div className="text-xs text-zinc-400">
@@ -1044,13 +1013,14 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                                     <div className="flex justify-end gap-2">
                                       <button
                                         type="button"
-                                        onClick={() => setActiveReplyTarget(null)}
+                                        onClick={() => setReplyTargetId(null)}
                                         className="px-3 py-1.5 text-xs text-zinc-400 hover:text-white cursor-pointer"
                                       >
                                         Cancel
                                       </button>
                                       <button
                                         type="submit"
+                                        disabled={isSendingReply}
                                         className="bg-white hover:bg-zinc-200 text-black font-semibold px-4 py-1.5 rounded-lg text-xs cursor-pointer"
                                       >
                                         Send Reply

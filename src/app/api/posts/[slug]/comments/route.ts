@@ -18,15 +18,47 @@ export async function GET(_request: NextRequest, context: Context) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
     }
 
-    const res = await query(
-      `SELECT id, author_name, body, created_at
-       FROM post_comments
-       WHERE post_id = $1
-       ORDER BY created_at DESC, id DESC
-       LIMIT 200`,
-      [post.id]
-    );
-    return NextResponse.json(res.rows, { status: 200 });
+    const { userId } = await auth();
+
+    // The newest 200 comments, each with all of its replies.
+    const [commentsRes, reactionsRes] = await Promise.all([
+      query(
+        `WITH top AS (
+           SELECT id FROM post_comments
+           WHERE post_id = $1 AND parent_id IS NULL
+           ORDER BY created_at DESC, id DESC
+           LIMIT 200
+         )
+         SELECT id, parent_id, reply_to_name, author_name, body, created_at
+         FROM post_comments
+         WHERE id IN (SELECT id FROM top) OR parent_id IN (SELECT id FROM top)
+         ORDER BY created_at DESC, id DESC`,
+        [post.id]
+      ),
+      query(
+        `SELECT r.comment_id, r.reaction, COUNT(*)::int AS count,
+                COALESCE(BOOL_OR(r.user_id = $2::text), FALSE) AS mine
+         FROM comment_reactions r
+         INNER JOIN post_comments c ON c.id = r.comment_id
+         WHERE c.post_id = $1
+         GROUP BY r.comment_id, r.reaction`,
+        [post.id, userId]
+      ),
+    ]);
+
+    const comments = commentsRes.rows.map((row) => ({
+      ...row,
+      vibes: {} as Record<string, number>,
+      user_vibe: null as string | null,
+    }));
+    const byId = new Map(comments.map((comment) => [comment.id, comment]));
+    for (const row of reactionsRes.rows) {
+      const comment = byId.get(row.comment_id);
+      if (!comment) continue;
+      comment.vibes[row.reaction] = row.count;
+      if (row.mine) comment.user_vibe = row.reaction;
+    }
+    return NextResponse.json(comments, { status: 200 });
   } catch (error) {
     console.error('GET /api/posts/[slug]/comments error:', error);
     return NextResponse.json({ error: 'Failed to load comments' }, { status: 500 });
@@ -47,10 +79,32 @@ export async function POST(request: NextRequest, context: Context) {
       return NextResponse.json({ error: 'A name and a comment are required' }, { status: 400 });
     }
 
+    // The comment or reply being answered, if any.
+    const replyToId = input?.reply_to_id ?? null;
+    if (replyToId !== null && !Number.isInteger(replyToId)) {
+      return NextResponse.json({ error: 'Invalid reply target' }, { status: 400 });
+    }
+
     const { slug } = await context.params;
     const post = await findPublishedPost(slug);
     if (!post) {
       return NextResponse.json({ error: 'Post not found' }, { status: 404 });
+    }
+
+    if (replyToId !== null) {
+      // Threads are one level deep, so a reply to a reply joins the same thread.
+      const reply = await query(
+        `INSERT INTO post_comments (post_id, user_id, author_name, body, parent_id, reply_to_name)
+         SELECT $1, $2, $3, $4, COALESCE(target.parent_id, target.id), target.author_name
+         FROM post_comments target
+         WHERE target.id::text = $5::text AND target.post_id = $1
+         RETURNING id, parent_id, reply_to_name, author_name, body, created_at`,
+        [post.id, userId, authorName, body, String(replyToId)]
+      );
+      if (reply.rows.length === 0) {
+        return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
+      }
+      return NextResponse.json(reply.rows[0], { status: 201 });
     }
 
     const res = await query(
