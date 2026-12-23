@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { SignIn, useAuth } from '@clerk/nextjs';
+import { ClerkFailed, ClerkLoaded, ClerkLoading, SignIn } from '@clerk/nextjs';
 
 interface Snowflake {
   x: number;
@@ -17,7 +17,6 @@ interface Snowflake {
 }
 
 export default function Page() {
-  const { isLoaded } = useAuth();
   const spotlightRef = useRef<HTMLDivElement>(null);
   const snowCanvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -333,9 +332,15 @@ export default function Page() {
 
       {/* Auth Container */}
       <div className="auth-shell relative z-10 flex flex-col items-center w-full max-w-[400px]">
-        {!isLoaded ? (
+        <ClerkLoading>
           <p className="text-sm text-[#c7c7d1]">Loading...</p>
-        ) : (
+        </ClerkLoading>
+        <ClerkFailed>
+          <p role="alert" className="text-sm text-[#c7c7d1] text-center">
+            Sign-in could not load. Please refresh the page or try again later.
+          </p>
+        </ClerkFailed>
+        <ClerkLoaded>
           <SignIn
             path="/sign-in"
             routing="path"
@@ -355,7 +360,7 @@ export default function Page() {
               },
             }}
           />
-        )}
+        </ClerkLoaded>
       </div>
     </div>
   );

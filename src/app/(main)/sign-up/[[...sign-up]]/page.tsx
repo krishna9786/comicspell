@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import { SignUp } from '@clerk/nextjs';
+import { ClerkFailed, SignUp } from '@clerk/nextjs';
 
 interface Snowflake {
   x: number;
@@ -332,6 +332,11 @@ export default function Page() {
 
       {/* Auth Container */}
       <div className="auth-shell relative z-10 flex flex-col items-center w-full max-w-[400px]">
+        <ClerkFailed>
+          <p role="alert" className="text-sm text-[#c7c7d1] text-center">
+            Sign-up could not load. Please refresh the page or try again later.
+          </p>
+        </ClerkFailed>
         <SignUp
           path="/sign-up"
           routing="path"
