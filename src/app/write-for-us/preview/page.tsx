@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useMemo, useSyncExternalStore } from 'react';
 import { getEmbedVideoUrl } from '@/components/WriteForUsClient';
+import { sanitizeArticleHtml } from '@/lib/sanitize';
 
 interface PreviewData {
   title: string;
@@ -16,29 +17,39 @@ interface PreviewData {
 
 const ENDING_TAG = '#behappy ✌️';
 
-function parsePreviewPayload(): PreviewData | null {
+// The article to preview, as JSON: from the link if it has one, else from storage.
+function readPreviewJson(): string {
   try {
-    if (typeof window !== 'undefined' && window.location.hash.startsWith('#data=')) {
+    if (window.location.hash.startsWith('#data=')) {
       const encoded = decodeURIComponent(window.location.hash.slice(6));
-      const jsonStr = decodeURIComponent(escape(atob(encoded)));
-      return JSON.parse(jsonStr);
+      return decodeURIComponent(escape(atob(encoded)));
     }
   } catch {
-    // fallback to storage
+    // fall back to storage
   }
 
   try {
-    const raw =
+    return (
       localStorage.getItem('comicspell_preview_post') ||
-      sessionStorage.getItem('comicspell_preview_post');
-    if (raw) {
-      return JSON.parse(raw);
-    }
+      sessionStorage.getItem('comicspell_preview_post') ||
+      ''
+    );
   } catch {
-    // ignore parse errors
+    return '';
   }
+}
 
-  return null;
+function parsePreview(json: string): PreviewData | null {
+  try {
+    return json ? JSON.parse(json) : null;
+  } catch {
+    return null;
+  }
+}
+
+function subscribeToHash(onChange: () => void) {
+  window.addEventListener('hashchange', onChange);
+  return () => window.removeEventListener('hashchange', onChange);
 }
 
 function prepareHtmlForPreview(rawContent: string): string {
@@ -66,14 +77,8 @@ function prepareHtmlForPreview(rawContent: string): string {
 }
 
 export default function ArticlePreviewPage() {
-  const [post, setPost] = useState<PreviewData | null>(null);
-
-  useEffect(() => {
-    setPost(parsePreviewPayload());
-    const onHashChange = () => setPost(parsePreviewPayload());
-    window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  const json = useSyncExternalStore(subscribeToHash, readPreviewJson, () => '');
+  const post = useMemo(() => parsePreview(json), [json]);
 
   if (!post) {
     return (
@@ -118,7 +123,7 @@ export default function ArticlePreviewPage() {
 
         <div
           className="space-y-4 text-base leading-relaxed [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-white [&_h2]:pt-4 [&_h2]:pb-1 [&_p]:mb-3 [&_b]:font-bold [&_b]:text-white [&_strong]:font-bold [&_strong]:text-white [&_i]:italic [&_em]:italic [&_u]:underline [&_a]:text-orange-400 [&_a]:underline"
-          dangerouslySetInnerHTML={{ __html: formattedHtml }}
+          dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(formattedHtml) }}
         />
 
         {post.collageImages && post.collageImages.length > 0 && (

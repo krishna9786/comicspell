@@ -23,9 +23,9 @@ export default function CookiesPolicyPage() {
 
       <section className="space-y-6 text-zinc-400 border-t border-zinc-800 pt-12">
         <p>
-          This Cookies Policy explains how Comicspell ("we," "our," or "us") uses 
+          This Cookies Policy explains how Comicspell (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) uses 
           cookies and similar technologies to recognize you when you visit our website 
-          at comicspell.com (the "Site"). It explains what these technologies are and 
+          at comicspell.com (the &quot;Site&quot;). It explains what these technologies are and 
           why we use them, as well as your rights to control our use of them.
         </p>
         <p>
@@ -48,8 +48,8 @@ export default function CookiesPolicyPage() {
           </p>
           <p>
             Cookies set by the website owner (in this case, Comicspell) are called 
-            "first-party cookies." Cookies set by parties other than the website owner 
-            are called "third-party cookies." Third-party cookies enable third-party 
+            &quot;first-party cookies.&quot; Cookies set by parties other than the website owner 
+            are called &quot;third-party cookies.&quot; Third-party cookies enable third-party 
             features or functionality to be provided on or through the website (e.g., 
             like advertising, interactive content, and analytics).
           </p>
@@ -62,7 +62,7 @@ export default function CookiesPolicyPage() {
           <p>
             We use first- and third-party cookies for several reasons. Some cookies 
             are required for technical reasons in order for our Site to operate, and 
-            we refer to these as "essential" or "strictly necessary" cookies. Other 
+            we refer to these as &quot;essential&quot; or &quot;strictly necessary&quot; cookies. Other 
             cookies also enable us to track and target the interests of our users to 
             enhance the experience on our Online Properties. Third parties serve 
             cookies through our Site for advertising, analytics, and other purposes. 

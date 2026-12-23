@@ -1,5 +1,6 @@
 // src/app/write-for-us/layout.tsx
 import Link from 'next/link';
+import LogoutButton from '@/components/LogoutButton';
 
 export default function WriteForUsLayout({
   children,
@@ -37,6 +38,7 @@ export default function WriteForUsLayout({
           >
             Back to Main Site
           </Link>
+          <LogoutButton className="text-red-400 hover:text-red-300 font-bold transition cursor-pointer" />
         </div>
       </header>
 

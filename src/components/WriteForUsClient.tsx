@@ -2,10 +2,14 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { sanitizeArticleHtml } from '@/lib/sanitize';
+import type { Post } from '@/lib/types';
+
+export type SubmitResult = { error?: string; submitted?: boolean };
 
 interface WriteForUsPortalProps {
-  initialPost?: any;
-  onSubmitAction?: (formData: FormData) => Promise<void>;
+  initialPost?: Post | null;
+  onSubmitAction?: (formData: FormData) => Promise<SubmitResult | void>;
 }
 
 type CustomBulletEmoji = '❤️' | '💀' | '🦇' | '★';
@@ -105,8 +109,8 @@ const initialHtml = (() => {
   const [isUploading, setIsUploading] = useState<boolean>(false);
 
   // Trailer / Video link
-  const [videoUrl, setVideoUrl] = useState<string>(initialPost?.video_url || '');
-  const [showVideoInput, setShowVideoInput] = useState<boolean>(Boolean(initialPost?.video_url));
+  const [videoUrl, setVideoUrl] = useState<string>('');
+  const [showVideoInput, setShowVideoInput] = useState<boolean>(false);
 
   // Collage images (up to 7)
   const [collageImages, setCollageImages] = useState<string[]>([]);
@@ -134,12 +138,6 @@ const initialHtml = (() => {
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState<boolean>(false);
   const [categorySearchQuery, setCategorySearchQuery] = useState<string>('');
 
-  const [activeQuote, setActiveQuote] = useState({
-    quote:
-      'With great power comes great responsibility, and with great writing comes the power to shape universes.',
-    author: 'Stan Lee',
-  });
-  const [animateQuote, setAnimateQuote] = useState<boolean>(false);
 
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
   const [isEditorExpanded, setIsEditorExpanded] = useState<boolean>(false);
@@ -171,6 +169,11 @@ const initialHtml = (() => {
     },
   };
 
+  const activeQuote = categoryQuotes[selectedCategory] ?? {
+    quote: 'Every great story starts with a writer who believed in the impossible.',
+    author: 'Comicspell Creators',
+  };
+
   const availableCategories = [
     { name: 'Marvel', icon: '🔴', desc: 'Marvel Cinematic Universe & Comics' },
     { name: 'DC Comics', icon: '🔵', desc: 'DC Extended Universe & Graphic Novels' },
@@ -193,8 +196,9 @@ const initialHtml = (() => {
   };
 
   useEffect(() => {
-    if (editorRef.current && editorRef.current.innerHTML !== initialHtml) {
-      editorRef.current.innerHTML = initialHtml;
+    const safeHtml = sanitizeArticleHtml(initialHtml);
+    if (editorRef.current && editorRef.current.innerHTML !== safeHtml) {
+      editorRef.current.innerHTML = safeHtml;
     }
   }, [initialHtml]);
 
@@ -208,25 +212,6 @@ const initialHtml = (() => {
     document.addEventListener('mousedown', handleOutsideMouseDown);
     return () => document.removeEventListener('mousedown', handleOutsideMouseDown);
   }, []);
-
-  const triggerQuoteAnimation = (catName: string) => {
-    setAnimateQuote(false);
-    if (categoryQuotes[catName]) {
-      setActiveQuote(categoryQuotes[catName]);
-    } else {
-      setActiveQuote({
-        quote: 'Every great story starts with a writer who believed in the impossible.',
-        author: 'Comicspell Creators',
-      });
-    }
-    setTimeout(() => {
-      setAnimateQuote(true);
-    }, 50);
-  };
-
-  useEffect(() => {
-    triggerQuoteAnimation(selectedCategory || 'Marvel');
-  }, [selectedCategory]);
 
   const saveSelection = () => {
     const sel = window.getSelection();
@@ -892,11 +877,36 @@ const initialHtml = (() => {
     }
   };
 
-  const buildFinalHtml = (): string => {
+  // The posts table has no video or collage columns, so keep them in the article body.
+  const buildMediaHtml = (): string => {
+    const wrapper = document.createElement('div');
+    if (collageImages.length > 0) {
+      const collage = document.createElement('div');
+      collage.setAttribute('data-collage', 'true');
+      collageImages.forEach((src, i) => {
+        const img = document.createElement('img');
+        img.src = src;
+        img.alt = `Collage image ${i + 1}`;
+        collage.appendChild(img);
+      });
+      wrapper.appendChild(collage);
+    }
+    if (getEmbedVideoUrl(videoUrl)) {
+      const p = document.createElement('p');
+      const link = document.createElement('a');
+      link.href = videoUrl.trim();
+      link.textContent = 'Watch the video';
+      p.appendChild(link);
+      wrapper.appendChild(p);
+    }
+    return wrapper.innerHTML;
+  };
+
+  const buildFinalHtml = (mediaHtml = ''): string => {
     const currentHtml = stripEndingTagFromEditorHtml(
       editorRef.current ? editorRef.current.innerHTML : postContent
     );
-    return appendEndingHtmlOnce(currentHtml);
+    return appendEndingHtmlOnce(currentHtml + mediaHtml);
   };
 
   const handleOpenFullPreview = () => {
@@ -932,7 +942,12 @@ const initialHtml = (() => {
       return;
     }
 
-    const finalHtml = buildFinalHtml();
+    // Read the form before any await: React clears currentTarget afterwards. The
+    // submitter says whether "Save as Draft" or "Publish" was clicked.
+    const submitter = (e.nativeEvent as SubmitEvent).submitter;
+    const formData = new FormData(e.currentTarget, submitter);
+
+    const finalHtml = buildFinalHtml(buildMediaHtml());
     const plainText = (editorRef.current?.innerText || finalHtml.replace(/<[^>]+>/g, ' ')).trim();
 
     let finalImageUrl = uploadedUrl || initialPost?.image_url || '';
@@ -942,7 +957,6 @@ const initialHtml = (() => {
     }
 
     if (onSubmitAction) {
-      const formData = new FormData(e.currentTarget);
       if (initialPost?.id) formData.append('postId', String(initialPost.id));
       formData.append('title', postTitle);
       formData.append('content', finalHtml);
@@ -950,10 +964,21 @@ const initialHtml = (() => {
       formData.append('category', selectedCategory);
       formData.append('image_url', finalImageUrl);
       formData.append('image_credit', imageCredit);
-      formData.append('video_url', videoUrl);
-      formData.append('collage_images', JSON.stringify(collageImages));
 
-      await onSubmitAction(formData);
+      const result = await onSubmitAction(formData);
+      if (result?.error) {
+        alert(result.error);
+      } else if (result?.submitted) {
+        setPostTitle('');
+        setPostContent('');
+        setWordCount(0);
+        setImageFile(null);
+        setImagePreview('');
+        setUploadedUrl('');
+        setVideoUrl('');
+        setCollageImages([]);
+        setIsSubmitted(true);
+      }
     }
   };
 
@@ -1587,7 +1612,6 @@ const initialHtml = (() => {
                           type="button"
                           onClick={() => {
                             setSelectedCategory('');
-                            triggerQuoteAnimation('');
                           }}
                           className="w-4 h-4 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center text-[10px] transition cursor-pointer"
                           title="Remove category"
@@ -1617,11 +1641,8 @@ const initialHtml = (() => {
                   <div className="bg-gradient-to-r from-[#182010] via-[#141414] to-[#141414] border border-[#b5ff42]/30 rounded-xl p-3.5 relative overflow-hidden shadow-lg">
                     <div className="absolute top-0 left-0 w-1 h-full bg-[#b5ff42]"></div>
                     <div
-                      className={`transition-all duration-700 transform ${
-                        animateQuote
-                          ? 'opacity-100 translate-y-0 scale-100'
-                          : 'opacity-0 translate-y-2 scale-98'
-                      }`}
+                      key={selectedCategory}
+                      className="transition-all duration-700 starting:opacity-0 starting:translate-y-2"
                     >
                       <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#b5ff42] uppercase tracking-wider mb-1">
                         <span>✨ Writer&apos;s Inspiration Boost</span>
@@ -1665,7 +1686,6 @@ const initialHtml = (() => {
                             onClick={() => {
                               setSelectedCategory(cat.name);
                               setCategoryDropdownOpen(false);
-                              triggerQuoteAnimation(cat.name);
                             }}
                             className={`flex items-center justify-between p-2 rounded-lg text-xs cursor-pointer transition ${
                               selectedCategory === cat.name

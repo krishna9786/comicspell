@@ -3,9 +3,12 @@
 
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useUser } from '@clerk/nextjs';
-import { useParams, useRouter, usePathname } from 'next/navigation';
+import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
+import type { Post } from '@/lib/types';
+
+type ProfileLink = { id?: string; slug: string; name: string; avatar: string };
 
 function nameToSlug(name: string) {
   return name
@@ -109,31 +112,30 @@ const CELEBRATION_PARTICLES = [
   { left: '92%', delay: '40ms', color: '#b5ff42', icon: '🎉' },
 ];
 
-export default function UserProfilePage() {
+function useProfileTarget() {
   const { user, isLoaded } = useUser();
-  const router = useRouter();
-  const pathname = usePathname();
   const params = useParams<{ 'user-profile'?: string[] }>();
 
-  const routeSlug = useMemo(() => {
-    const segs = params?.['user-profile'];
-    if (Array.isArray(segs) && segs.length > 0) {
-      return decodeURIComponent(segs[0]).toLowerCase().trim();
-    }
-    return '';
-  }, [params]);
+  const segment = params?.['user-profile']?.[0];
+  const routeSlug = segment ? decodeURIComponent(segment).toLowerCase().trim() : '';
+  const loggedInName = user?.fullName || user?.username || user?.firstName || '';
+  const loggedInSlug = nameToSlug(loggedInName);
+  const targetSlug = routeSlug || loggedInSlug || 'krishna-nand';
 
-  const loggedInName = useMemo(() => {
-    return user?.fullName || user?.username || user?.firstName || '';
-  }, [user]);
+  return { user, isLoaded, routeSlug, loggedInName, loggedInSlug, targetSlug };
+}
 
-  const loggedInSlug = useMemo(() => {
-    return loggedInName ? nameToSlug(loggedInName) : '';
-  }, [loggedInName]);
+// Remount for each profile, so nothing from the previous one is left on screen.
+export default function UserProfilePage() {
+  const { targetSlug } = useProfileTarget();
+  return <UserProfile key={targetSlug} />;
+}
 
-  const targetSlug = useMemo(() => {
-    return routeSlug || loggedInSlug || 'krishna-nand';
-  }, [routeSlug, loggedInSlug]);
+function UserProfile() {
+  const { user, isLoaded, routeSlug, loggedInName, loggedInSlug, targetSlug } =
+    useProfileTarget();
+  const router = useRouter();
+  const pathname = usePathname();
 
   const isOwner = useMemo(() => {
     if (!user) return false;
@@ -155,7 +157,10 @@ export default function UserProfilePage() {
   const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
-  const [activeTab, setActiveTab] = useState<'articles' | 'saved'>('articles');
+  const searchParams = useSearchParams();
+  const activeTab = searchParams.get('tab') === 'saved' ? 'saved' : 'articles';
+  const setActiveTab = (tab: 'articles' | 'saved') =>
+    router.replace(`${pathname}?tab=${tab}`, { scroll: false });
 
   // Message Contact Box (Email + Instagram)
   const [contactEmail, setContactEmail] = useState('');
@@ -186,14 +191,14 @@ export default function UserProfilePage() {
   const [followingCount, setFollowingCount] = useState(0);
   const [isFollowing, setIsFollowing] = useState(false);
   const [isTogglingFollow, setIsTogglingFollow] = useState(false);
-  const [followersList, setFollowersList] = useState<any[]>([]);
-  const [followingList, setFollowingList] = useState<any[]>([]);
+  const [followersList, setFollowersList] = useState<ProfileLink[]>([]);
+  const [followingList, setFollowingList] = useState<ProfileLink[]>([]);
   const [showFollowersModal, setShowFollowersModal] = useState(false);
   const [showFollowingModal, setShowFollowingModal] = useState(false);
 
   // Live database states
-  const [writtenArticles, setWrittenArticles] = useState<any[]>([]);
-  const [savedArticles, setSavedArticles] = useState<any[]>([]);
+  const [writtenArticles, setWrittenArticles] = useState<Post[]>([]);
+  const [savedArticles, setSavedArticles] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isLoadingSaved, setIsLoadingSaved] = useState(false);
 
@@ -203,12 +208,6 @@ export default function UserProfilePage() {
   );
   const hasInitializedLevelRef = useRef(false);
   const prevLevelRef = useRef(1);
-
-  useEffect(() => {
-    hasInitializedLevelRef.current = false;
-    prevLevelRef.current = 1;
-    setCelebrationLevel(null);
-  }, [targetSlug]);
 
   async function persistProfile(payload: {
     displayName?: string | null;
@@ -249,9 +248,6 @@ export default function UserProfilePage() {
   useEffect(() => {
     let active = true;
     const fallbackName = (isOwner && loggedInName) || slugToTitle(targetSlug) || 'Krishna Nand';
-
-    setDisplayName(fallbackName);
-    setTempName(fallbackName);
 
     async function fetchPublicProfile() {
       try {
@@ -311,15 +307,11 @@ export default function UserProfilePage() {
   useEffect(() => {
     async function fetchUserData() {
       try {
-        const postsRes = await fetch('/api/posts', { cache: 'no-store' });
+        const postsRes = await fetch(`/api/posts?author=${encodeURIComponent(targetSlug)}`, {
+          cache: 'no-store',
+        });
         if (postsRes.ok) {
-          const data = await postsRes.json();
-          const allPosts = Array.isArray(data) ? data : data.posts || [];
-          const filtered = allPosts.filter((post: any) => {
-            const authorField = post.author || post.author_name || '';
-            return !authorField || nameToSlug(authorField) === targetSlug;
-          });
-          setWrittenArticles(filtered.length > 0 ? filtered : allPosts);
+          setWrittenArticles(await postsRes.json());
         }
       } catch (error) {
         console.error('Failed to fetch user data:', error);
@@ -376,14 +368,14 @@ export default function UserProfilePage() {
   // Synced totals across articles: views and likes
   const totalViews = useMemo(() => {
     return writtenArticles.reduce(
-      (sum, art) => sum + Number(art.views_count ?? art.views ?? 0),
+      (sum, art) => sum + Number(art.views_count ?? 0),
       0
     );
   }, [writtenArticles]);
 
   const totalLikes = useMemo(() => {
     return writtenArticles.reduce(
-      (sum, art) => sum + Number(art.likes_count ?? art.likes ?? 0),
+      (sum, art) => sum + Number(art.likes_count ?? 0),
       0
     );
   }, [writtenArticles]);
@@ -1166,7 +1158,7 @@ export default function UserProfilePage() {
                   <div className="space-y-3">
                     {writtenArticles.map((art) => (
                       <Link
-                        key={art.id || art._id}
+                        key={art.id}
                         href={art.slug ? `/posts/${art.slug}` : `/posts/${art.id}`}
                         className="flex justify-between items-center bg-zinc-900 p-3 rounded-lg border border-zinc-800 hover:border-zinc-700 transition block"
                       >
@@ -1176,20 +1168,17 @@ export default function UserProfilePage() {
                               {art.category}
                             </span>
                             <span className="text-[11px] text-zinc-400">
-                              {art.date ||
-                                (art.created_at
-                                  ? new Date(art.created_at).toLocaleDateString()
-                                  : '')}
+                              {art.created_at ? new Date(art.created_at).toLocaleDateString() : ''}
                             </span>
                           </div>
                           <h3 className="text-sm font-bold text-zinc-200 mt-1">{art.title}</h3>
                         </div>
                         <div className="text-right space-y-0.5">
                           <span className="block text-xs text-[#b5ff42] font-semibold">
-                            {art.views_count ?? art.views ?? '0'} Views
+                            {art.views_count ?? '0'} Views
                           </span>
                           <span className="block text-[11px] text-zinc-400">
-                            ❤️ {art.likes_count ?? art.likes ?? '0'}
+                            ❤️ {art.likes_count ?? '0'}
                           </span>
                         </div>
                       </Link>

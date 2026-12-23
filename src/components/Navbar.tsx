@@ -4,13 +4,13 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import React, { useState, useEffect, useRef } from 'react';
-import { useUser, useClerk } from '@clerk/nextjs';
+import { useUser } from '@clerk/nextjs';
+import LogoutButton from '@/components/LogoutButton';
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const { isSignedIn, user } = useUser();
-  const { signOut } = useClerk();
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const handleReload = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -100,7 +100,7 @@ export default function Navbar() {
                         <span>⚙️</span> My Profile
                       </Link>
                       <Link
-                        href="/bookmarks"
+                        href="/user-profile?tab=saved"
                         className="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-200 hover:bg-[#1a2e05] hover:text-[#b5ff42] transition-colors"
                         onClick={() => setDropdownOpen(false)}
                       >
@@ -109,12 +109,9 @@ export default function Navbar() {
                     </div>
 
                     <div className="border-t border-zinc-800 pt-1">
-                      <button
-                        onClick={() => signOut()}
-                        className="w-full flex items-center gap-2 text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer font-semibold"
-                      >
+                      <LogoutButton className="w-full flex items-center gap-2 text-left px-4 py-2.5 text-sm text-red-400 hover:bg-red-950/40 transition-colors cursor-pointer font-semibold">
                         <span>🚪</span> Log out
-                      </button>
+                      </LogoutButton>
                     </div>
                   </div>
                 )}
@@ -242,13 +239,17 @@ export default function Navbar() {
             </div>
 
             <div className="p-6 border-t border-zinc-800 bg-black/40">
-              <Link
-                href="/sign-in"
-                onClick={() => setIsMenuOpen(false)}
-                className="w-full bg-[#b5ff42] text-black font-bold text-xs py-3 rounded-xl flex items-center justify-center hover:opacity-90 transition shadow-lg"
-              >
-                Login / Register
-              </Link>
+              {isSignedIn ? (
+                <LogoutButton className="w-full bg-[#b5ff42] text-black font-bold text-xs py-3 rounded-xl flex items-center justify-center hover:opacity-90 transition shadow-lg cursor-pointer" />
+              ) : (
+                <Link
+                  href="/sign-in"
+                  onClick={() => setIsMenuOpen(false)}
+                  className="w-full bg-[#b5ff42] text-black font-bold text-xs py-3 rounded-xl flex items-center justify-center hover:opacity-90 transition shadow-lg"
+                >
+                  Login / Register
+                </Link>
+              )}
             </div>
           </div>
         </div>

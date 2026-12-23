@@ -3,74 +3,41 @@
 
 import React from 'react';
 import { useRouter } from 'next/navigation';
-import WriteForUsClient from '@/components/WriteForUsClient';
+import WriteForUsClient, { type SubmitResult } from '@/components/WriteForUsClient';
 
-export default function WriteForUsSubmitWrapper({
-  authorName,
-  initialPost,
-}: {
-  authorName: string;
-  initialPost?: any;
-}) {
+export default function WriteForUsSubmitWrapper({ authorName }: { authorName: string }) {
   const router = useRouter();
 
-  const handleSubmitAction = async (formData: FormData) => {
-    const postId = String(formData.get('postId') || '').trim();
-    const title = String(formData.get('title') || '').trim();
-    const content = String(formData.get('content') || '');
-    const shortDescription = String(formData.get('short_description') || '');
-    const category = String(formData.get('category') || 'Marvel');
-    const imageUrl = String(formData.get('image_url') || '');
-    const imageCredit = String(formData.get('image_credit') || '');
-    const status = String(formData.get('status') || 'published');
-
-    const slug = title
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/(^-|-$)/g, '');
-
-    const isEditing = Boolean(postId);
-    const method = isEditing ? 'PUT' : 'POST';
-
-    const payload: Record<string, any> = {
-      title,
-      slug,
-      short_description: shortDescription,
-      content,
-      category,
-      image_url: imageUrl,
-      image_credit: imageCredit,
-      status,
-      is_published: status === 'published',
-    };
-
-    if (isEditing) {
-      payload.id = Number(postId);
-    } else {
-      payload.author = authorName;
-    }
+  const handleSubmitAction = async (formData: FormData): Promise<SubmitResult> => {
+    const status = String(formData.get('status') || 'draft');
 
     const res = await fetch('/api/posts', {
-      method,
+      method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        title: formData.get('title'),
+        content: formData.get('content'),
+        short_description: formData.get('short_description'),
+        category: formData.get('category'),
+        image_url: formData.get('image_url'),
+        image_credit: formData.get('image_credit'),
+        author: authorName,
+        status,
+      }),
     });
 
+    const data = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const errData = await res.json().catch(() => ({}));
-      alert(errData.error || 'Failed to save article.');
-      return;
+      return { error: data.error || 'Failed to save article.' };
     }
 
-    const data = await res.json();
-    const savedSlug = data?.post?.slug || slug;
-
-    if (status === 'published' && savedSlug) {
-      router.push(`/posts/${savedSlug}`);
-    } else {
-      alert('Draft saved!');
+    // Only the admin's articles go live straight away; the rest wait for review.
+    if (data.post?.status === 'published') {
+      router.push(`/posts/${data.post.slug}`);
+      return {};
     }
+    return { submitted: true };
   };
 
-  return <WriteForUsClient initialPost={initialPost} onSubmitAction={handleSubmitAction} />;
+  return <WriteForUsClient onSubmitAction={handleSubmitAction} />;
 }

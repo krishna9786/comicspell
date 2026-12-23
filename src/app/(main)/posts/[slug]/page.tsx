@@ -6,7 +6,9 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth, useUser } from '@clerk/nextjs';
 import React from 'react';
-import { getEmbedVideoUrl } from '@/components/WriteForUsClient';
+import { sanitizeArticleHtml } from '@/lib/sanitize';
+import { categoryHref } from '@/lib/slug';
+import type { Post } from '@/lib/types';
 
 const DEFAULT_HERO_IMAGE =
   'https://images.unsplash.com/photo-1635863138275-d9b33297680b?q=80&w=1600&auto=format&fit=crop';
@@ -85,6 +87,16 @@ function renderInlineFormatting(text: string) {
 }
 
 function renderArticleBody(rawContent: string) {
+  // The editor saves HTML; older articles are plain text.
+  if (/<[a-z][\s\S]*>/i.test(rawContent)) {
+    return (
+      <div
+        className="space-y-4 [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-white [&_h2]:pt-4 [&_strong]:text-white [&_b]:text-white [&_a]:text-orange-400 [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-[#b5ff42] [&_blockquote]:pl-4 [&_blockquote]:italic [&_img]:rounded-xl [&_img]:max-w-full [&_[data-collage]]:grid [&_[data-collage]]:grid-cols-2 [&_[data-collage]]:gap-3"
+        dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(rawContent) }}
+      />
+    );
+  }
+
   const normalized = /\n*#behappy\s*✌️\s*$/i.test(rawContent.trimEnd())
     ? rawContent.trimEnd()
     : `${rawContent.trimEnd()}\n\n${ENDING_TAG}`;
@@ -190,6 +202,13 @@ type CommentType = {
   replies: ReplyType[];
 };
 
+type ApiComment = {
+  id: number;
+  author_name: string;
+  body: string;
+  created_at: string;
+};
+
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = React.use(params);
   const slug = resolvedParams.slug;
@@ -215,7 +234,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
     return false;
   };
 
-  const [post, setPost] = useState<any>(null);
+  const [post, setPost] = useState<Post | null>(null);
   const [isLoadingPost, setIsLoadingPost] = useState(true);
 
   const [views, setViews] = useState<number>(0);
@@ -227,8 +246,11 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   const [comments, setComments] = useState<CommentType[]>([]);
   const [isLoadingComments, setIsLoadingComments] = useState<boolean>(true);
   const [newComment, setNewComment] = useState('');
-  const [authorName, setAuthorName] = useState('');
-  const [replyAuthor, setReplyAuthor] = useState('');
+  const [typedAuthorName, setAuthorName] = useState<string | null>(null);
+  const [typedReplyAuthor, setReplyAuthor] = useState<string | null>(null);
+  const defaultHandle = user?.username || user?.firstName || user?.fullName || '';
+  const authorName = typedAuthorName ?? defaultHandle;
+  const replyAuthor = typedReplyAuthor ?? defaultHandle;
   const [activeReplyTarget, setActiveReplyTarget] = useState<{
     commentId: number | string;
     targetAuthor: string;
@@ -244,16 +266,14 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
       setIsLoadingPost(true);
       setIsLoadingComments(true);
       try {
-        const res = await fetch('/api/posts', { cache: 'no-store' });
+        const res = await fetch(`/api/posts?slug=${encodeURIComponent(slug)}`, {
+          cache: 'no-store',
+        });
         if (res.ok) {
-          const data = await res.json();
-          const list = Array.isArray(data) ? data : data.posts || [];
-          const found = list.find(
-            (item: any) =>
-              String(item.slug) === String(slug) || String(item.id) === String(slug)
-          );
+          const [found]: Post[] = await res.json();
           if (active) {
             setPost(found || null);
+            setIsLoadingPost(false);
             if (found) {
               setViews(Number(found.views_count ?? 0));
               setLikes(Number(found.likes_count ?? 0));
@@ -307,24 +327,22 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
             ? commentsData
             : commentsData.comments || [];
           setComments(
-            list.map((c: any) => ({
+            list.map((c: ApiComment) => ({
               id: c.id,
-              author: c.author_name || c.author || 'Reader',
-              avatar:
-                c.avatar ||
-                `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(
-                  c.author_name || c.author || 'Reader'
-                )}`,
-              text: c.body || c.text || '',
+              author: c.author_name,
+              avatar: `https://api.dicebear.com/7.x/bottts/svg?seed=${encodeURIComponent(
+                c.author_name
+              )}`,
+              text: c.body,
               time: c.created_at
                 ? new Date(c.created_at).toLocaleDateString('en-GB', {
                     day: 'numeric',
                     month: 'short',
                   })
                 : 'Just now',
-              vibes: c.vibes || createEmptyVibes(),
-              userVotedType: c.userVotedType ?? null,
-              replies: Array.isArray(c.replies) ? c.replies : [],
+              vibes: createEmptyVibes(),
+              userVotedType: null,
+              replies: [],
             }))
           );
         }
@@ -346,14 +364,6 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
       active = false;
     };
   }, [slug]);
-
-  useEffect(() => {
-    if (user) {
-      const defaultHandle = user.username || user.firstName || user.fullName || '';
-      if (defaultHandle && !authorName) setAuthorName(defaultHandle);
-      if (defaultHandle && !replyAuthor) setReplyAuthor(defaultHandle);
-    }
-  }, [user, authorName, replyAuthor]);
 
   const handleLike = async () => {
     if (requireLogin() || isUpdatingEngagement) return;
@@ -454,9 +464,12 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
         };
         setComments((prev) => [commentObj, ...prev]);
         setNewComment('');
+      } else {
+        alert('Could not post your comment. Please try again.');
       }
     } catch (err) {
       console.error('Failed to post comment:', err);
+      alert('Could not post your comment. Please try again.');
     }
   };
 
@@ -578,27 +591,25 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
     lowerSlug.includes('oppa');
 
   let categoryName = post?.category || 'Marvel';
-  let categoryHref = post?.category
-    ? `/category/${encodeURIComponent(post.category.toLowerCase().replace(/\s+/g, '-'))}`
-    : '/category/marvel';
+  let categoryLink = categoryHref(post?.category);
   let badgeColorStyle = 'text-[#22c55e] bg-[#22c55e]/10 border-[#22c55e]/20';
 
   if (isDC) {
     categoryName = post?.category || 'DC';
-    categoryHref = '/category/dc-comics';
+    categoryLink = '/category/dc-comics';
     badgeColorStyle = 'text-[#38bdf8] bg-[#38bdf8]/10 border-[#38bdf8]/20';
   } else if (isAnime) {
     categoryName = post?.category || 'Anime';
-    categoryHref = '/category/anime';
+    categoryLink = '/category/anime';
     badgeColorStyle = 'text-[#ec4899] bg-[#ec4899]/10 border-[#ec4899]/20';
   } else if (isKDrama) {
     categoryName = post?.category || 'K-Drama';
-    categoryHref = '/category/k-drama';
+    categoryLink = '/category/k-drama';
     badgeColorStyle = 'text-[#a855f7] bg-[#a855f7]/10 border-[#a855f7]/20';
   }
 
-  const heroImage = post?.image_url || post?.image || post?.imageUrl || DEFAULT_HERO_IMAGE;
-  const authorDisplay = post?.author || 'Jane Smith';
+  const heroImage = post?.image_url || DEFAULT_HERO_IMAGE;
+  const authorDisplay = post?.author || 'Comicspell';
   const authorHref = `/user-profile/${encodeURIComponent(nameToSlug(authorDisplay) || 'admin')}`;
   const dateDisplay = post?.published_on
     ? new Date(post.published_on).toLocaleDateString('en-GB', {
@@ -606,12 +617,25 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
         month: 'long',
         year: 'numeric',
       })
-    : '4 August 2026';
+    : '';
   const imageCreditDisplay = (post?.image_credit || 'Studios / Editorial').replace(
     /^image credit:\s*/i,
     ''
   );
-  const embedSrc = getEmbedVideoUrl(post?.video_url || post?.videoUrl || '');
+
+  if (!isLoadingPost && !post) {
+    return (
+      <div className="min-h-[60vh] bg-[#121212] text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
+        <h1 className="text-2xl font-extrabold">Article not found</h1>
+        <p className="text-sm text-zinc-400">
+          It may have been moved, or it isn&apos;t published yet.
+        </p>
+        <Link href="/" className="text-[#b5ff42] font-bold hover:underline">
+          Back to the homepage
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#121212] text-white flex flex-col">
@@ -621,7 +645,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
             <div className="flex items-center justify-between text-xs">
               <div className="flex items-center space-x-3">
                 <Link
-                  href={categoryHref}
+                  href={categoryLink}
                   className={`font-bold uppercase tracking-wider px-3 py-1 rounded-full border hover:underline ${badgeColorStyle}`}
                 >
                   {categoryName}
@@ -711,54 +735,13 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
             <div className="bg-black border border-zinc-900 rounded-3xl p-8 md:p-12 shadow-2xl space-y-6">
               <div className="max-w-none text-zinc-300 space-y-4 text-base md:text-lg leading-relaxed">
                 <p className="font-medium text-white text-lg md:text-xl">
-                  {post?.short_description ||
-                    `${formattedTitle} is making waves across fandoms everywhere, representing a massive shift in how modern storytelling handles legacy characters and high-stakes cinematic universes.`}
+                  {post?.short_description}
                 </p>
 
                 {post?.content ? (
                   <div className="space-y-2">{renderArticleBody(post.content)}</div>
                 ) : (
-                  <>
-                    <h2 className="text-2xl font-bold text-white pt-4">
-                      Origins and Narrative Impact
-                    </h2>
-                    <p>
-                      When analyzing the core premise, creators have consistently pushed boundaries to
-                      redefine what fans expect. By introducing subtle narrative cues, storytellers
-                      lay down foundational elements that impact the entire franchise landscape.
-                    </p>
-
-                    <div className="bg-[#121212] border-l-4 border-[#b5ff42] p-6 rounded-r-xl my-6 text-zinc-300 italic text-base">
-                      &ldquo;Every choice echoes across multiple timelines, creating ripples that
-                      change the direction of the entire universe.&rdquo;
-                    </div>
-
-                    <h2 className="text-2xl font-bold text-white pt-4">What Comes Next</h2>
-                    <p>
-                      As new details emerge, keeping track of background lore and hidden clues will
-                      be essential for fans looking to stay ahead of upcoming releases and narrative
-                      shifts.
-                    </p>
-
-                    <p className="pt-2">{ENDING_TAG}</p>
-                  </>
-                )}
-
-                {embedSrc && (
-                  <div className="pt-6 space-y-2.5">
-                    <h3 className="text-sm font-bold uppercase tracking-wider text-[#b5ff42]">
-                      Trailer / Video
-                    </h3>
-                    <div className="aspect-video w-full rounded-2xl overflow-hidden border border-zinc-800 bg-black">
-                      <iframe
-                        src={embedSrc}
-                        title="Article video trailer"
-                        className="w-full h-full"
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    </div>
-                  </div>
+                  isLoadingPost && <p className="text-zinc-500">Loading article...</p>
                 )}
               </div>
             </div>

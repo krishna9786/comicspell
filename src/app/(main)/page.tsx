@@ -3,6 +3,8 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { categoryHref } from '@/lib/slug';
+import type { Post } from '@/lib/types';
 
 function nameToSlug(name: string) {
   return name
@@ -50,18 +52,10 @@ const categoryCards = [
   },
 ];
 
-function extractPostsArray(data: any): any[] {
-  if (Array.isArray(data)) return data;
-  if (Array.isArray(data?.posts)) return data.posts;
-  if (Array.isArray(data?.data)) return data.data;
-  if (Array.isArray(data?.articles)) return data.articles;
-  return [];
-}
-
 export default function Home() {
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [spotlightItems, setSpotlightItems] = useState<any[]>([]);
-  const [repeaterArticles, setRepeaterArticles] = useState<any[]>([]);
+  const [spotlightItems, setSpotlightItems] = useState<Post[]>([]);
+  const [repeaterArticles, setRepeaterArticles] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -74,13 +68,10 @@ export default function Home() {
           console.error('GET /api/posts failed with status:', response.status);
           return;
         }
-        const data = await response.json();
+        const posts: Post[] = await response.json();
         if (!active) return;
 
-        const posts = extractPostsArray(data);
-        const featured = posts
-          .filter((p: any) => Boolean(p.is_spotlight ?? p.isSpotlight))
-          .slice(0, 5);
+        const featured = posts.slice(0, 5);
 
         setSpotlightItems(featured);
         setCurrentIndex(0);
@@ -122,7 +113,7 @@ export default function Home() {
 
   const currentItem = spotlightItems[currentIndex];
   const currentItemImage =
-    currentItem?.image_url || currentItem?.image || currentItem?.imageUrl;
+    currentItem?.image_url;
 
   return (
     <main className="flex min-h-screen flex-col bg-black text-white relative">
@@ -135,7 +126,7 @@ export default function Home() {
             </div>
           ) : !currentItem ? (
             <div className="h-[390px] md:h-[550px] flex items-center justify-center text-zinc-500 text-sm">
-              No featured articles available. Publish an article with spotlight enabled to see it here.
+              No featured articles yet.
             </div>
           ) : (
             <div
@@ -149,8 +140,7 @@ export default function Home() {
               <div className="relative z-10">
                 <a
                   href={
-                    currentItem.categorySlug ||
-                    `/category/${currentItem.category?.toLowerCase()}`
+                    categoryHref(currentItem.category)
                   }
                   className="text-xs bg-[#b5ff42] text-black font-bold px-2.5 py-1 rounded mb-3 inline-block hover:opacity-90 transition"
                 >
@@ -236,13 +226,12 @@ export default function Home() {
               </div>
             ) : (
               repeaterArticles.map((article) => {
-                const postImage = article.image_url || article.image || article.imageUrl;
+                const postImage = article.image_url;
                 const postDate = article.published_on
                   ? new Date(article.published_on).toLocaleDateString('en-GB')
-                  : article.date ||
-                    (article.created_at
+                  : article.created_at
                       ? new Date(article.created_at).toLocaleDateString()
-                      : '');
+                      : '';
                 const authorName = article.author || 'Admin';
                 const authorHref = `/user-profile/${encodeURIComponent(
                   nameToSlug(authorName) || 'admin'
@@ -250,7 +239,7 @@ export default function Home() {
 
                 return (
                   <div
-                    key={article.id || article._id}
+                    key={article.id}
                     className="group flex flex-col md:flex-row bg-[#121212] rounded-2xl overflow-hidden border border-zinc-800 shadow-[0_12px_24px_-4px_rgba(39,39,42,0.7)] transform transition-all duration-300 hover:scale-[1.02] hover:border-zinc-700 hover:shadow-[0_20px_40px_-4px_rgba(45,45,48,0.9)]"
                   >
                     <Link
@@ -271,8 +260,7 @@ export default function Home() {
                         <div className="flex justify-between items-center text-xs mb-3">
                           <Link
                             href={
-                              article.categorySlug ||
-                              `/category/${article.category?.toLowerCase()}`
+                              categoryHref(article.category)
                             }
                             className="text-[#22c55e] font-bold tracking-wide uppercase hover:underline z-10 relative"
                           >
@@ -295,7 +283,7 @@ export default function Home() {
                           className="block"
                         >
                           <p className="text-zinc-400 text-sm leading-relaxed mb-6">
-                            {article.short_description || article.description || article.excerpt}
+                            {article.short_description}
                           </p>
                         </Link>
                       </div>

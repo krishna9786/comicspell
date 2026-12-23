@@ -340,7 +340,7 @@ export default function Page() {
             path="/sign-in"
             routing="path"
             signUpUrl="/sign-up"
-            fallbackRedirectUrl="/write-for-us"
+            fallbackRedirectUrl="/"
             appearance={{
               variables: {
                 colorPrimary: '#b5ff42',

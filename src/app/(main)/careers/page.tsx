@@ -97,7 +97,7 @@ export default function CareersPage() {
 
           {/* And More / General App */}
           <div className="text-center pt-8 border-t border-zinc-900">
-            <p className="text-zinc-500 italic">Don't see the perfect fit but know you belong at Comicspell?<br /> We're always looking for exceptional talent.</p>
+            <p className="text-zinc-500 italic">Don&apos;t see the perfect fit but know you belong at Comicspell?<br /> We&apos;re always looking for exceptional talent.</p>
             <a href="#apply" className="text-[#b5ff42] font-bold hover:underline mt-2 inline-block">Send us a general application →</a>
           </div>
 
@@ -143,7 +143,7 @@ export default function CareersPage() {
 
             {/* Role Interest - Dynamically populated from Part 1 data */}
             <div className="space-y-1.5">
-              <label htmlFor="role" className="text-xs text-zinc-300 font-medium">Role You're Interested In</label>
+              <label htmlFor="role" className="text-xs text-zinc-300 font-medium">Role You&apos;re Interested In</label>
               <select 
                 id="role" 
                 name="role" 
@@ -199,7 +199,7 @@ export default function CareersPage() {
       <section className="border-t border-zinc-900 pt-20 space-y-10">
         <div className="text-center max-w-xl mx-auto space-y-3">
             <h2 className="text-3xl font-black text-white">How We Work</h2>
-            <p className="text-zinc-400">It's not just about what you know, but how you contribute to our growing nexus.</p>
+            <p className="text-zinc-400">It&apos;s not just about what you know, but how you contribute to our growing nexus.</p>
         </div>
         <div className="grid md:grid-cols-3 gap-8 text-sm">
           <div className="bg-zinc-900/50 border border-zinc-800 p-8 rounded-2xl space-y-3">

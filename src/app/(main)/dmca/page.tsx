@@ -22,10 +22,10 @@ export default function DmcaPolicyPage() {
 
       <section className="space-y-6 text-zinc-400 border-t border-zinc-800 pt-12">
         <p>
-          Comicspell ("we," "our," or "us") respects the intellectual property rights 
+          Comicspell (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) respects the intellectual property rights 
           of others and expects our users to do the same. It is our policy to respond 
           to clear notices of alleged copyright infringement that comply with the 
-          United States Digital Millennium Copyright Act ("DMCA") of 1998, the text 
+          United States Digital Millennium Copyright Act (&quot;DMCA&quot;) of 1998, the text 
           of which can be found on the U.S. Copyright Office website at 
           <a href="https://www.copyright.gov" target="_blank" rel="noopener noreferrer" className="text-[#b5ff42] hover:underline ml-1">
             https://www.copyright.gov
@@ -62,7 +62,7 @@ export default function DmcaPolicyPage() {
           <p>
             If you are a copyright owner, or authorized to act on behalf of one, and 
             you believe that content residing on or accessible through the Site infringes 
-            your copyright, please send a written notice of infringement ("DMCA Notice") 
+            your copyright, please send a written notice of infringement (&quot;DMCA Notice&quot;) 
             to our Designated Agent (contact information provided above).
           </p>
           <p>

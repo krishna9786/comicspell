@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import type { Post } from '@/lib/types';
 
 function nameToSlug(name: string) {
   return name
@@ -51,14 +52,14 @@ export default function CategoryDynamicPage() {
     image: 'https://images.unsplash.com/photo-1607604276583-eef5d076aa5f?q=80&w=1200&auto=format&fit=crop',
   };
 
-  const [articles, setArticles] = useState<any[]>([]);
+  const [articles, setArticles] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
   // Fetch live articles filtered by category
   useEffect(() => {
     async function fetchCategoryArticles() {
       try {
-        const response = await fetch(`/api/posts?category=${encodeURIComponent(meta.title)}`);
+        const response = await fetch(`/api/posts?category=${encodeURIComponent(slug)}`);
         if (response.ok) {
           const data = await response.json();
           const posts = Array.isArray(data) ? data : data.posts || [];
@@ -74,7 +75,7 @@ export default function CategoryDynamicPage() {
     if (slug) {
       fetchCategoryArticles();
     }
-  }, [slug, meta.title]);
+  }, [slug]);
 
   return (
     <main className="flex min-h-screen flex-col bg-black text-white relative">
@@ -107,17 +108,17 @@ export default function CategoryDynamicPage() {
               <div className="text-zinc-500 py-12 text-center">Loading articles...</div>
             ) : articles.length > 0 ? (
               articles.map((article) => {
-                const postImage = article.image_url || article.image || article.imageUrl;
+                const postImage = article.image_url;
                 const postDate = article.published_on
                   ? new Date(article.published_on).toLocaleDateString('en-GB')
-                  : article.date || '';
+                  : '';
                 const postHref = article.slug ? `/posts/${article.slug}` : `/posts/${article.id}`;
                 const authorName = article.author || 'Admin';
                 const authorHref = `/user-profile/${encodeURIComponent(nameToSlug(authorName) || 'admin')}`;
 
                 return (
                   <div
-                    key={article.id || article._id}
+                    key={article.id}
                     className="group flex flex-col md:flex-row bg-[#121212] rounded-2xl overflow-hidden border border-zinc-800 shadow-lg transition-all duration-300 hover:scale-[1.02]"
                   >
                     <Link href={postHref} className="md:w-[42%] h-64 md:h-auto relative overflow-hidden shrink-0 block bg-zinc-900">
@@ -142,7 +143,7 @@ export default function CategoryDynamicPage() {
                           </h3>
                         </Link>
                         <p className="text-zinc-400 text-sm leading-relaxed mb-6">
-                          {article.short_description || article.description || article.excerpt}
+                          {article.short_description}
                         </p>
                       </div>
                       <div className="text-xs text-zinc-400 pt-2 border-t border-zinc-800/80">

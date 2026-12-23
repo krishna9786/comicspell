@@ -23,7 +23,7 @@ export default function PrivacyPolicyPage() {
 
       <section className="space-y-6 text-zinc-400 border-t border-zinc-800 pt-12">
         <p>
-          Welcome to Comicspell ("we," "our," or "us"). We are committed to protecting your 
+          Welcome to Comicspell (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your 
           personal information and your right to privacy. If you have any questions or 
           concerns about this policy or our practices with regard to your personal 
           information, please contact us at{' '}
@@ -32,7 +32,7 @@ export default function PrivacyPolicyPage() {
           </a>.
         </p>
         <p>
-          When you visit our website comicspell.com (the "Site"), and use our services, 
+          When you visit our website comicspell.com (the &quot;Site&quot;), and use our services, 
           you trust us with your personal information. We take your privacy very seriously. 
           In this privacy policy, we describe how we collect, use, and disclose information 
           that we obtain about visitors to our Site and users of our services.
@@ -142,7 +142,7 @@ export default function PrivacyPolicyPage() {
           </h2>
           <p>
             We may update this privacy policy from time to time. The updated version will be 
-            indicated by an updated "Revised" date and the updated version will be effective 
+            indicated by an updated &quot;Revised&quot; date and the updated version will be effective 
             as soon as it is accessible. We encourage you to review this privacy policy 
             frequently to be informed of how we are protecting your information.
           </p>
