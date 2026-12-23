@@ -11,7 +11,6 @@ export default async function WriteForUsPage() {
   const authorName =
     user.fullName ||
     [user.firstName, user.lastName].filter(Boolean).join(' ') ||
-    user.primaryEmailAddress?.emailAddress ||
     'Writer';
 
   return <WriteForUsSubmitWrapper authorName={authorName} />;
