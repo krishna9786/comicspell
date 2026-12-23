@@ -125,8 +125,8 @@ async function pageOf(account: Account, writers: Writer[]) {
     const sameName = writers.filter((w) => nameSlug(w.byline ?? '') === base);
     const [claim] = await sql`SELECT clerk_id FROM author_profiles WHERE slug = ${base}`;
 
-    // Someone who saved a page elsewhere doesn't hold this one.
-    const first = sameName.find((w) => !w.saved_slug);
+    // Even if they saved a page elsewhere, since links to this one lead there.
+    const first = sameName[0];
     if (!claim?.clerk_id && (!first || first.clerk_id === id || (await isAdmin(id)))) {
       return base;
     }
