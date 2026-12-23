@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getJob, type Job } from '@/lib/jobs';
 import { checkResume, MAX_LENGTHS } from '@/lib/job-application';
 
-const APPLICATIONS_EMAIL = 'info@comicspell.com';
+const APPLICATIONS_EMAIL = 'contact@comicspell.com';
 
 const MAX_PER_HOUR = 5;
 const HOUR_MS = 60 * 60 * 1000;
