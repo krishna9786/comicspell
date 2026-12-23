@@ -117,6 +117,7 @@ export default function Home() {
 
   return (
     <main className="flex min-h-screen flex-col bg-black text-white relative">
+      <h1 className="sr-only">Comicspell</h1>
       {/* Section 1: Spotlight Slider Section */}
       <section className="flex flex-col items-center px-6 pt-6 pb-6">
         <div className="w-full max-w-7xl bg-zinc-900 rounded-2xl overflow-hidden border border-zinc-800 relative shadow-2xl">

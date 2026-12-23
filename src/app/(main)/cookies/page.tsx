@@ -1,7 +1,10 @@
 // src/app/cookies/page.tsx
-'use client';
+import type { Metadata } from 'next';
 
-import React from 'react';
+export const metadata: Metadata = {
+  title: 'Cookie Policy',
+  description: 'How Comicspell uses cookies, and how you can control them.',
+};
 
 // This 'export default' is REQUIRED for Next.js App Router.
 export default function CookiesPolicyPage() {

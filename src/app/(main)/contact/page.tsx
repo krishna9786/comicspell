@@ -2,8 +2,7 @@
 'use client';
 
 import React, { useState } from 'react';
-
-const WEB3FORMS_ACCESS_KEY = '911be565-17b5-42f1-992f-5bc79aab7aca';
+import { sendForm } from '@/lib/send-form';
 
 export default function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
@@ -16,27 +15,14 @@ export default function ContactPage() {
     setErrorMsg(null);
 
     const form = e.currentTarget;
-    const formData = new FormData(form);
-    formData.append('access_key', WEB3FORMS_ACCESS_KEY);
-
-    try {
-      const res = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        body: formData,
-      });
-      const data = await res.json();
-
-      if (data.success) {
-        setSubmitted(true);
-        form.reset();
-      } else {
-        setErrorMsg(data.message || 'Could not send message. Please try again.');
-      }
-    } catch {
-      setErrorMsg('Network error while sending. Please check your connection and try again.');
-    } finally {
-      setSending(false);
+    const error = await sendForm(new FormData(form));
+    if (error) {
+      setErrorMsg(error);
+    } else {
+      setSubmitted(true);
+      form.reset();
     }
+    setSending(false);
   };
 
   return (

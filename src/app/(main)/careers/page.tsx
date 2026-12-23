@@ -1,7 +1,8 @@
 // src/app/careers/page.tsx 
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
+import { sendForm } from '@/lib/send-form';
 
 // Define structure for a role
 interface Role {
@@ -44,6 +45,25 @@ const RoleCard = ({ title, type, description }: Omit<Role, 'id' | 'category'>) =
 );
 
 export default function CareersPage() {
+  const [status, setStatus] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const handleApply = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (status === 'sending') return;
+    setStatus('sending');
+    setErrorMsg(null);
+
+    const formData = new FormData(e.currentTarget);
+    const role = openRoles.find((r) => r.id === formData.get('role'))?.title ?? 'General Application';
+    formData.set('role', role);
+    formData.append('subject', `Job application: ${role}`);
+
+    const error = await sendForm(formData);
+    setErrorMsg(error);
+    setStatus(error ? 'idle' : 'sent');
+  };
+
   const editorialRoles = getRolesByCategory('Editorial');
   const engineeringRoles = getRolesByCategory('Engineering');
   const creativeRoles = getRolesByCategory('Creative');
@@ -110,7 +130,12 @@ export default function CareersPage() {
             Passionate about lore? Send us your details. If you have a resume or portfolio link, please include it.
           </p>
           
-          <form className="space-y-5">
+          {status === 'sent' ? (
+            <p role="status" className="bg-[#b5ff42]/10 border border-[#b5ff42]/40 rounded-xl p-4 text-sm text-zinc-200">
+              Application sent. Thanks for your interest in Comicspell.
+            </p>
+          ) : (
+          <form onSubmit={handleApply} className="space-y-5">
             {/* Name - Required */}
             <div className="space-y-1.5">
               <label htmlFor="name" className="text-xs text-zinc-300 font-medium">
@@ -184,14 +209,21 @@ export default function CareersPage() {
               ></textarea>
             </div>
 
+            {errorMsg && (
+              <p role="alert" className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">
+                {errorMsg}
+              </p>
+            )}
+
             <button 
               type="submit" 
-              className="w-full bg-[#b5ff42] text-black font-bold text-sm py-3 rounded-xl hover:opacity-90 transition cursor-pointer active:scale-95"
+              disabled={status === 'sending'}
+              className="w-full disabled:opacity-60 bg-[#b5ff42] text-black font-bold text-sm py-3 rounded-xl hover:opacity-90 transition cursor-pointer active:scale-95"
             >
-              Submit Application
+              {status === 'sending' ? 'Sending...' : 'Submit Application'}
             </button>
-            <p className="text-[10px] text-zinc-600 text-center">Powered by Tally.so / Google Forms</p>
           </form>
+          )}
         </div>
       </section>
 

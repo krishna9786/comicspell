@@ -8,7 +8,7 @@ export async function findPublishedPost(rawSlug: string) {
     return null;
   }
   const res = await query(
-    `SELECT id, slug, views_count, likes_count
+    `SELECT id, slug, title, short_description, image_url, views_count, likes_count
      FROM posts
      WHERE LOWER(status) = 'published' AND (slug = $1 OR id::text = $1)
      ORDER BY (slug = $1) DESC
