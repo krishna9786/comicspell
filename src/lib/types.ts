@@ -6,6 +6,8 @@ export interface Post {
   content?: string;
   short_description?: string | null;
   author?: string | null;
+  /** The address of the writer's profile page. */
+  author_slug?: string | null;
   category?: string | null;
   image_url?: string | null;
   image_credit?: string | null;

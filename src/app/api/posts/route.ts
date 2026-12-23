@@ -4,10 +4,26 @@ import { auth } from '@clerk/nextjs/server';
 import type { NextRequest } from 'next/server';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
+import { getWriterPages } from '@/lib/profiles';
 import { toSlug } from '@/lib/slug';
 
 const LIST_COLUMNS = `id, slug, title, short_description, author, category, image_url,
   image_credit, status, is_published, published_on, created_at, views_count, likes_count`;
+
+// Sent with each article instead of its writer's account id.
+async function withAuthorPages(rows: Record<string, unknown>[]) {
+  let pages = new Map<string, string>();
+  try {
+    if (rows.length > 0) pages = await getWriterPages();
+  } catch (error) {
+    // Articles are still worth showing; their links fall back to the name.
+    console.error('Failed to find author pages:', error);
+  }
+  return rows.map(({ clerk_id, ...post }) => ({
+    ...post,
+    author_slug: pages.get(clerk_id as string) ?? null,
+  }));
+}
 
 // The same slug rule as toSlug(), in SQL.
 const slugOf = (column: string) =>
@@ -35,10 +51,10 @@ export async function GET(request: NextRequest) {
       if (!(await getAdmin())) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
-      result = await query(`SELECT ${LIST_COLUMNS} FROM posts ORDER BY id DESC`);
+      result = await query(`SELECT ${LIST_COLUMNS}, clerk_id FROM posts ORDER BY id DESC`);
     } else if (slug) {
       result = await query(
-        `SELECT ${LIST_COLUMNS}, content FROM posts
+        `SELECT ${LIST_COLUMNS}, clerk_id, content FROM posts
          WHERE LOWER(status) = 'published' AND (slug = $1 OR id::text = $1)
          ORDER BY (slug = $1) DESC
          LIMIT 1`,
@@ -47,23 +63,27 @@ export async function GET(request: NextRequest) {
     } else if (category) {
       const categorySlug = toSlug(category);
       result = await query(
-        `SELECT ${LIST_COLUMNS} FROM posts
+        `SELECT ${LIST_COLUMNS}, clerk_id FROM posts
          WHERE LOWER(status) = 'published' AND ${slugOf('category')} = ANY($1)
          ORDER BY id DESC`,
         [CATEGORY_ALIASES[categorySlug] ?? [categorySlug]]
       );
     } else if (author) {
+      const page = toSlug(author);
+      const accounts = [...(await getWriterPages())]
+        .filter(([, slug]) => slug === page)
+        .map(([clerkId]) => clerkId);
       result = await query(
-        `SELECT ${LIST_COLUMNS} FROM posts
-         WHERE LOWER(status) = 'published' AND ${slugOf('author')} = $1
+        `SELECT ${LIST_COLUMNS}, clerk_id FROM posts
+         WHERE LOWER(status) = 'published' AND clerk_id = ANY($1)
          ORDER BY id DESC`,
-        [toSlug(author)]
+        [accounts]
       );
     } else {
       const requested = parseInt(searchParams.get('limit') ?? '', 10);
       const limit = requested > 0 ? Math.min(requested, 100) : 10;
       result = await query(
-        `SELECT ${LIST_COLUMNS} FROM posts
+        `SELECT ${LIST_COLUMNS}, clerk_id FROM posts
          WHERE LOWER(status) = 'published'
          ORDER BY id DESC
          LIMIT $1`,
@@ -71,7 +91,7 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    return NextResponse.json(result.rows, { status: 200 });
+    return NextResponse.json(await withAuthorPages(result.rows), { status: 200 });
   } catch (error) {
     console.error('GET /api/posts error:', error);
     return NextResponse.json({ error: 'Failed to load posts' }, { status: 500 });

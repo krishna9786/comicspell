@@ -114,7 +114,7 @@ export default function CategoryDynamicPage() {
                   : '';
                 const postHref = article.slug ? `/posts/${article.slug}` : `/posts/${article.id}`;
                 const authorName = article.author || 'Admin';
-                const authorHref = `/user-profile/${encodeURIComponent(nameToSlug(authorName) || 'admin')}`;
+                const authorHref = `/user-profile/${encodeURIComponent(article.author_slug || nameToSlug(authorName) || 'admin')}`;
 
                 return (
                   <div

@@ -27,6 +27,17 @@ async function getPrimaryEmail(userId: string) {
   return email;
 }
 
+/** Whether an account is the admin's. An account that no longer exists isn't. */
+export async function isAdmin(userId: string) {
+  try {
+    const email = await getPrimaryEmail(userId);
+    return Boolean(email && adminEmails().includes(email));
+  } catch (error) {
+    if ((error as { status?: number }).status === 404) return false;
+    throw error;
+  }
+}
+
 /** The signed-in admin, or null for everyone else. */
 export async function getAdmin() {
   const { userId } = await auth();
