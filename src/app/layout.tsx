@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { ClerkProvider } from '@clerk/nextjs';
+import WelcomeEmail from '@/components/WelcomeEmail';
 import { SITE_DESCRIPTION, SITE_URL } from '@/lib/site';
 
 const TITLE = 'Comicspell: Marvel, DC, Anime, Movies & K-Drama';
@@ -30,6 +31,7 @@ export default function RootLayout({
           suppressHydrationWarning
         >
           {children}
+          <WelcomeEmail />
         </body>
       </html>
     </ClerkProvider>
