@@ -166,24 +166,23 @@ export async function POST(
     }
 
     if (action === 'save') {
-      const existing = await query(
-        `SELECT id FROM post_saves WHERE post_id = $1 AND user_id = $2 LIMIT 1`,
-        [post.id, userId]
-      );
+      // The page says which state it wants. A plain toggle could do the opposite
+      // of what the reader clicked if they changed it in another tab.
+      const saved = body?.saved;
+      if (typeof saved !== 'boolean') {
+        return NextResponse.json({ error: 'saved must be true or false' }, { status: 400 });
+      }
 
-      let saved = false;
-      if (existing.rows.length > 0) {
-        await query(`DELETE FROM post_saves WHERE post_id = $1 AND user_id = $2`, [
-          post.id,
-          userId,
-        ]);
-        saved = false;
-      } else {
+      if (saved) {
         await query(
           `INSERT INTO post_saves (post_id, user_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
           [post.id, userId]
         );
-        saved = true;
+      } else {
+        await query(`DELETE FROM post_saves WHERE post_id = $1 AND user_id = $2`, [
+          post.id,
+          userId,
+        ]);
       }
 
       const savesRes = await query(

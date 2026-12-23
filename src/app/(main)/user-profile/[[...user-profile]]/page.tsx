@@ -159,7 +159,8 @@ function UserProfile() {
   const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
   const [isUploadingCover, setIsUploadingCover] = useState(false);
   const searchParams = useSearchParams();
-  const activeTab = searchParams.get('tab') === 'saved' ? 'saved' : 'articles';
+  // A saved list is private, so only its owner gets the tab.
+  const activeTab = isOwner && searchParams.get('tab') === 'saved' ? 'saved' : 'articles';
   const setActiveTab = (tab: 'articles' | 'saved') =>
     router.replace(`${pathname}?tab=${tab}`, { scroll: false });
 
@@ -201,7 +202,8 @@ function UserProfile() {
   const [writtenArticles, setWrittenArticles] = useState<Post[]>([]);
   const [savedArticles, setSavedArticles] = useState<Post[]>([]);
   const [isLoading, setIsLoading] = useState(true);
-  const [isLoadingSaved, setIsLoadingSaved] = useState(false);
+  const [savedStatus, setSavedStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [removeFailed, setRemoveFailed] = useState(false);
 
   // Celebration banner state when level increases
   const [celebrationLevel, setCelebrationLevel] = useState<(typeof COC_LEVELS)[number] | null>(
@@ -317,45 +319,50 @@ function UserProfile() {
     fetchUserData();
   }, [targetSlug]);
 
-  // Fetch saved articles from Neon via /api/saved-posts
+  // Fetch the owner's saved articles, and again when they return to this tab,
+  // since they may have saved or unsaved something in another one.
   useEffect(() => {
+    if (!isOwner) return;
     let active = true;
 
     async function fetchSavedArticles() {
-      if (!isLoaded) return;
-      if (!user) {
-        if (active) setSavedArticles([]);
-        return;
-      }
-
-      setIsLoadingSaved(true);
       try {
         const res = await fetch('/api/saved-posts', { cache: 'no-store' });
-        if (res.ok && active) {
-          const data = await res.json();
-          setSavedArticles(Array.isArray(data) ? data : data.posts || []);
-        }
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        const data = await res.json();
+        if (!active) return;
+        setSavedArticles(data.posts);
+        setSavedStatus('ready');
       } catch (error) {
         console.error('Failed to fetch saved articles:', error);
-      } finally {
-        if (active) setIsLoadingSaved(false);
+        // Keep a list that already loaded.
+        if (active) setSavedStatus((prev) => (prev === 'ready' ? prev : 'error'));
       }
     }
 
+    const refetchWhenVisible = () => {
+      if (document.visibilityState === 'visible') fetchSavedArticles();
+    };
+
     fetchSavedArticles();
+    document.addEventListener('visibilitychange', refetchWhenVisible);
     return () => {
       active = false;
+      document.removeEventListener('visibilitychange', refetchWhenVisible);
     };
-  }, [user, isLoaded, activeTab]);
+  }, [isOwner, user?.id, activeTab]);
 
   const handleRemoveSavedArticle = async (postId: number | string) => {
-    setSavedArticles((prev) => prev.filter((a) => a.id !== postId));
+    setRemoveFailed(false);
     try {
-      await fetch(`/api/saved-posts?postId=${encodeURIComponent(String(postId))}`, {
+      const res = await fetch(`/api/saved-posts?postId=${encodeURIComponent(String(postId))}`, {
         method: 'DELETE',
       });
+      if (!res.ok) throw new Error(`Status ${res.status}`);
+      setSavedArticles((prev) => prev.filter((a) => a.id !== postId));
     } catch (err) {
       console.error('Failed to remove saved article:', err);
+      setRemoveFailed(true);
     }
   };
 
@@ -1128,16 +1135,18 @@ function UserProfile() {
             >
               Articles ({writtenArticles.length})
             </button>
-            <button
-              onClick={() => setActiveTab('saved')}
-              className={`flex-1 py-2.5 text-xs font-bold uppercase rounded-lg transition cursor-pointer ${
-                activeTab === 'saved'
-                  ? 'bg-[#b5ff42] text-black shadow-lg'
-                  : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
-              }`}
-            >
-              Saved Articles ({savedArticles.length})
-            </button>
+            {isOwner && (
+              <button
+                onClick={() => setActiveTab('saved')}
+                className={`flex-1 py-2.5 text-xs font-bold uppercase rounded-lg transition cursor-pointer ${
+                  activeTab === 'saved'
+                    ? 'bg-[#b5ff42] text-black shadow-lg'
+                    : 'text-zinc-400 hover:text-white hover:bg-zinc-900'
+                }`}
+              >
+                Saved Articles{savedStatus === 'ready' && ` (${savedArticles.length})`}
+              </button>
+            )}
           </div>
 
           <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 shadow-lg min-h-[320px]">
@@ -1189,8 +1198,17 @@ function UserProfile() {
                 <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-4">
                   Saved Articles
                 </h2>
-                {isLoadingSaved ? (
+                {removeFailed && (
+                  <p role="alert" className="text-sm text-red-400 mb-3">
+                    That article could not be removed. Please try again.
+                  </p>
+                )}
+                {savedStatus === 'loading' ? (
                   <p className="text-sm text-zinc-500">Loading saved articles...</p>
+                ) : savedStatus === 'error' ? (
+                  <p className="text-sm text-red-400">
+                    Your saved articles could not be loaded. Please refresh the page.
+                  </p>
                 ) : savedArticles.length === 0 ? (
                   <p className="text-sm text-zinc-500">No saved articles yet.</p>
                 ) : (

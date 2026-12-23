@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@clerk/nextjs';
 import React from 'react';
@@ -202,6 +202,9 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   const [isLiked, setIsLiked] = useState<boolean>(false);
   const [isSaved, setIsSaved] = useState<boolean>(false);
   const [isUpdatingEngagement, setIsUpdatingEngagement] = useState<boolean>(false);
+  const [isUpdatingSave, setIsUpdatingSave] = useState<boolean>(false);
+  // Set once the reader clicks Save, so a slow page load can't undo what they see.
+  const saveClickedRef = useRef(false);
 
   const [commentsCount, setCommentsCount] = useState(0);
 
@@ -242,7 +245,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           if (typeof nextViews === 'number') setViews(nextViews);
           if (typeof nextLikes === 'number') setLikes(nextLikes);
           if (typeof nextLiked === 'boolean') setIsLiked(nextLiked);
-          if (typeof nextSaved === 'boolean') setIsSaved(nextSaved);
+          if (typeof nextSaved === 'boolean' && !saveClickedRef.current) setIsSaved(nextSaved);
         }
 
         // 2. Report the view once the article is on screen. The request above
@@ -317,8 +320,9 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   };
 
   const handleSave = async () => {
-    if (requireLogin() || isUpdatingEngagement) return;
-    setIsUpdatingEngagement(true);
+    if (requireLogin() || isUpdatingSave) return;
+    setIsUpdatingSave(true);
+    saveClickedRef.current = true;
 
     const prevSaved = isSaved;
     const nextSaved = !isSaved;
@@ -328,7 +332,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
       const res = await fetch(`/api/posts/${encodeURIComponent(slug)}/engagement`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'save' }),
+        body: JSON.stringify({ action: 'save', saved: nextSaved }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -341,7 +345,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
       console.error('Failed to toggle save:', err);
       setIsSaved(prevSaved);
     } finally {
-      setIsUpdatingEngagement(false);
+      setIsUpdatingSave(false);
     }
   };
 
