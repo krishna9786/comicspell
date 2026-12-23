@@ -127,7 +127,7 @@ export default function Navbar() {
           </div>
         </header>
 
-        <nav className="bg-black border-b border-zinc-900 py-3 flex justify-center space-x-8 text-sm font-medium text-zinc-300">
+        <nav className="bg-black border-b border-zinc-900 px-3 py-3 flex justify-between sm:justify-center sm:space-x-8 text-xs sm:text-sm font-medium text-zinc-300 whitespace-nowrap">
           <Link href="/category/marvel" className="transition hover:text-white hover:text-[#b5ff42]">Marvel</Link>
           <Link href="/category/dc-comics" className="transition hover:text-white hover:text-[#b5ff42]">DC Comics</Link>
           <Link href="/category/anime" className="transition hover:text-white hover:text-[#b5ff42]">Anime</Link>

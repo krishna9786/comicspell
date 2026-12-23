@@ -17,6 +17,7 @@ export default function Footer() {
   const [selectedTopics, setSelectedTopics] = useState<string[]>([]);
   const [subscribedTopics, setSubscribedTopics] = useState<string[]>([]);
   const [subscribedEmail, setSubscribedEmail] = useState('');
+  const [welcomeSent, setWelcomeSent] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
@@ -30,8 +31,10 @@ export default function Footer() {
         setIsDropdownOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    // On click, not mousedown: closing the list moves the Join button up, and the
+    // press would then miss it.
+    document.addEventListener('click', handleClickOutside);
+    return () => document.removeEventListener('click', handleClickOutside);
   }, []);
 
   const toggleTopic = (topic: string) => {
@@ -77,6 +80,7 @@ export default function Footer() {
 
       setSubscribedEmail(data.email || trimmedEmail);
       setSubscribedTopics(data.topics || selectedTopics);
+      setWelcomeSent(Boolean(data.welcomeSent));
       setIsSubscribed(true);
       setIsDropdownOpen(false);
       setEmailInput('');
@@ -206,7 +210,8 @@ export default function Footer() {
                         You&apos;re on the Comicspell list!
                       </p>
                       <p className="text-zinc-300 text-[11px] leading-relaxed">
-                        Confirmed for <span className="text-white font-medium">{subscribedEmail}</span>. Watch your inbox for your welcome note.
+                        Confirmed for <span className="text-white font-medium">{subscribedEmail}</span>.
+                        {welcomeSent && ' Watch your inbox for your welcome note.'}
                       </p>
                     </div>
                   </div>
@@ -272,7 +277,7 @@ export default function Footer() {
                     </button>
 
                     {isDropdownOpen && (
-                      <div className="absolute left-0 right-0 mt-1.5 z-30 bg-zinc-950 border border-zinc-800 rounded-xl shadow-2xl p-1.5 space-y-0.5 animate-[footerPopIn_0.18s_ease-out]">
+                      <div className="mt-1.5 bg-zinc-950 border border-zinc-800 rounded-xl p-1.5 space-y-0.5 animate-[footerPopIn_0.18s_ease-out]">
                         {NEWSLETTER_TOPICS.map((topic) => {
                           const active = selectedTopics.includes(topic);
                           return (

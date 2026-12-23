@@ -1,55 +1,46 @@
-// src/app/sitemap.ts
-import { MetadataRoute } from 'next'
- 
-export default function sitemap(): MetadataRoute.Sitemap {
-  // Define your base website URL
-  const baseUrl = 'https://comicspell.com' 
- 
+import type { MetadataRoute } from 'next';
+import { categories } from '@/lib/categories';
+import { query } from '@/lib/db';
+import { SITE_URL } from '@/lib/site';
+
+// Built on request, so new articles appear without a deploy.
+export const dynamic = 'force-dynamic';
+
+const PAGES = [
+  '',
+  '/about',
+  '/mission',
+  '/contact',
+  '/privacy-policy',
+  '/terms',
+  '/disclaimer',
+  '/dmca',
+  '/cookies',
+];
+
+async function getArticles(): Promise<MetadataRoute.Sitemap> {
+  try {
+    const res = await query(
+      `SELECT slug, updated_at FROM posts
+       WHERE LOWER(status) = 'published'
+       ORDER BY id DESC
+       LIMIT 40000`
+    );
+    return res.rows.map((post) => ({
+      url: `${SITE_URL}/posts/${encodeURIComponent(post.slug)}`,
+      lastModified: post.updated_at ?? undefined,
+    }));
+  } catch (error) {
+    // The other pages are still worth listing.
+    console.error('Failed to list articles in the sitemap:', error);
+    return [];
+  }
+}
+
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
-    {
-      url: baseUrl,
-      lastModified: new Date(),
-      changeFrequency: 'yearly', // How often the homepage changes
-      priority: 1, // Priority relative to other pages (0.0 to 1.0)
-    },
-    // Add all your legal pages here
-    {
-      url: `${baseUrl}/privacy-policy`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/terms`, // Or terms-of-service, depending on what you chose
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.8,
-    },
-    {
-      url: `${baseUrl}/disclaimer`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/dmca`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/cookies`,
-      lastModified: new Date(),
-      changeFrequency: 'monthly',
-      priority: 0.5,
-    },
-    // Add other main pages here (e.g., About, Contact)
-    {
-        url: `${baseUrl}/about`,
-        lastModified: new Date(),
-        changeFrequency: 'monthly',
-        priority: 0.7,
-    },
-    // ... add any other routes you have
-  ]
+    ...PAGES.map((path) => ({ url: `${SITE_URL}${path}` })),
+    ...Object.keys(categories).map((slug) => ({ url: `${SITE_URL}/category/${slug}` })),
+    ...(await getArticles()),
+  ];
 }

@@ -1,7 +1,10 @@
 // src/app/dmca/page.tsx
-'use client';
+import type { Metadata } from 'next';
 
-import React from 'react';
+export const metadata: Metadata = {
+  title: 'DMCA Policy',
+  description: 'How to report content on Comicspell that you believe infringes your copyright.',
+};
 
 export default function DmcaPolicyPage() {
   return (

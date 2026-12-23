@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
+import { unstable_rethrow } from 'next/navigation';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
 import { uploadImage } from '@/lib/upload-image';
 import type { Post } from '@/lib/types';
@@ -141,6 +142,9 @@ const initialHtml = (() => {
 
 
   const [isSubmitted, setIsSubmitted] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+  // Set at once, unlike state, so a double click can't save the article twice.
+  const submittingRef = useRef(false);
   const [isEditorExpanded, setIsEditorExpanded] = useState<boolean>(false);
 
   const categoryQuotes: Record<string, { quote: string; author: string }> = {
@@ -928,11 +932,28 @@ const initialHtml = (() => {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submittingRef.current) return;
     if (!postTitle.trim()) {
       alert('Please enter a post title before submitting.');
       return;
     }
 
+    submittingRef.current = true;
+    setIsSubmitting(true);
+    try {
+      await submitArticle(e);
+    } catch (error) {
+      // A successful save in Admin ends in a redirect, which Next.js throws.
+      unstable_rethrow(error);
+      console.error('Failed to save the article:', error);
+      alert('Your article was not saved. Check your connection, then try again.');
+    } finally {
+      submittingRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
+
+  const submitArticle = async (e: React.FormEvent<HTMLFormElement>) => {
     // Read the form before any await: React clears currentTarget afterwards. The
     // submitter says whether "Save as Draft" or "Publish" was clicked.
     const submitter = (e.nativeEvent as SubmitEvent).submitter;
@@ -1759,7 +1780,8 @@ const initialHtml = (() => {
                 type="submit"
                 name="status"
                 value="draft"
-                className="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-bold px-4 py-2 rounded-xl text-xs transition border border-zinc-800 cursor-pointer"
+                disabled={isSubmitting}
+                className="disabled:opacity-60 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 font-bold px-4 py-2 rounded-xl text-xs transition border border-zinc-800 cursor-pointer"
               >
                 Save as Draft
               </button>
@@ -1768,7 +1790,8 @@ const initialHtml = (() => {
                 type="submit"
                 name="status"
                 value="published"
-                className="bg-[#b5ff42] hover:opacity-90 text-black font-black px-5 py-2 rounded-xl text-xs uppercase tracking-wider transition shadow-[0_0_15px_rgba(181,255,66,0.3)] cursor-pointer"
+                disabled={isSubmitting}
+                className="disabled:opacity-60 bg-[#b5ff42] hover:opacity-90 text-black font-black px-5 py-2 rounded-xl text-xs uppercase tracking-wider transition shadow-[0_0_15px_rgba(181,255,66,0.3)] cursor-pointer"
               >
                 Publish Draft for Review
               </button>

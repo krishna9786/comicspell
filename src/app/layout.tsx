@@ -1,5 +1,16 @@
+import type { Metadata } from 'next';
 import './globals.css';
 import { ClerkProvider } from '@clerk/nextjs';
+import { SITE_DESCRIPTION, SITE_URL } from '@/lib/site';
+
+const TITLE = 'Comicspell: Marvel, DC, Anime, Movies & K-Drama';
+
+export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
+  title: { default: TITLE, template: '%s | Comicspell' },
+  description: SITE_DESCRIPTION,
+  openGraph: { type: 'website', siteName: 'Comicspell' },
+};
 
 export default function RootLayout({
   children,

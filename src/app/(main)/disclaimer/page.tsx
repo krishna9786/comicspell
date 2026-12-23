@@ -1,7 +1,10 @@
 // src/app/disclaimer/page.tsx
-'use client';
+import type { Metadata } from 'next';
 
-import React from 'react';
+export const metadata: Metadata = {
+  title: 'Disclaimer',
+  description: 'The terms on which Comicspell publishes its articles, reviews and opinions.',
+};
 
 // NOTE: The 'export default' is mandatory for Next.js App Router pages.
 export default function DisclaimerPage() {

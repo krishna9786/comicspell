@@ -1,7 +1,10 @@
 // src/app/privacy-policy/page.tsx
-'use client';
+import type { Metadata } from 'next';
 
-import React from 'react';
+export const metadata: Metadata = {
+  title: 'Privacy Policy',
+  description: 'What information Comicspell collects, and how it is used and protected.',
+};
 
 // This 'export default' is mandatory for Next.js App Router pages.
 export default function PrivacyPolicyPage() {
