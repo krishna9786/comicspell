@@ -2,6 +2,7 @@
 import { NextResponse } from 'next/server';
 import { auth } from '@clerk/nextjs/server';
 import type { NextRequest } from 'next/server';
+import { getAvatars } from '@/lib/avatars';
 import { query } from '@/lib/db';
 import { findPublishedPost } from '@/lib/posts';
 
@@ -9,6 +10,11 @@ const MAX_NAME = 80;
 const MAX_BODY = 5000;
 
 type Context = { params: Promise<{ slug: string }> };
+
+async function withAvatar(comment: object, userId: string) {
+  const avatars = await getAvatars([userId]);
+  return { ...comment, avatar_url: avatars.get(userId) ?? null };
+}
 
 export async function GET(_request: NextRequest, context: Context) {
   try {
@@ -20,19 +26,21 @@ export async function GET(_request: NextRequest, context: Context) {
 
     const { userId } = await auth();
 
-    // The newest 200 comments, each with all of its replies.
+    // The newest 200 threads, each with all of its replies.
     const [commentsRes, reactionsRes] = await Promise.all([
       query(
-        `WITH top AS (
-           SELECT id FROM post_comments
-           WHERE post_id = $1 AND parent_id IS NULL
-           ORDER BY created_at DESC, id DESC
-           LIMIT 200
+        `WITH RECURSIVE thread AS (
+           (SELECT id, user_id, parent_id, reply_to_name, author_name, body, created_at
+            FROM post_comments
+            WHERE post_id = $1 AND parent_id IS NULL
+            ORDER BY created_at DESC, id DESC
+            LIMIT 200)
+           UNION ALL
+           SELECT c.id, c.user_id, c.parent_id, c.reply_to_name, c.author_name, c.body, c.created_at
+           FROM post_comments c
+           INNER JOIN thread t ON c.parent_id = t.id
          )
-         SELECT id, parent_id, reply_to_name, author_name, body, created_at
-         FROM post_comments
-         WHERE id IN (SELECT id FROM top) OR parent_id IN (SELECT id FROM top)
-         ORDER BY created_at DESC, id DESC`,
+         SELECT * FROM thread ORDER BY created_at DESC, id DESC`,
         [post.id]
       ),
       query(
@@ -46,8 +54,10 @@ export async function GET(_request: NextRequest, context: Context) {
       ),
     ]);
 
-    const comments = commentsRes.rows.map((row) => ({
+    const avatars = await getAvatars(commentsRes.rows.map((row) => row.user_id));
+    const comments = commentsRes.rows.map(({ user_id, ...row }) => ({
       ...row,
+      avatar_url: avatars.get(user_id) ?? null,
       vibes: {} as Record<string, number>,
       user_vibe: null as string | null,
     }));
@@ -92,10 +102,9 @@ export async function POST(request: NextRequest, context: Context) {
     }
 
     if (replyToId !== null) {
-      // Threads are one level deep, so a reply to a reply joins the same thread.
       const reply = await query(
         `INSERT INTO post_comments (post_id, user_id, author_name, body, parent_id, reply_to_name)
-         SELECT $1, $2, $3, $4, COALESCE(target.parent_id, target.id), target.author_name
+         SELECT $1, $2, $3, $4, target.id, target.author_name
          FROM post_comments target
          WHERE target.id::text = $5::text AND target.post_id = $1
          RETURNING id, parent_id, reply_to_name, author_name, body, created_at`,
@@ -104,7 +113,7 @@ export async function POST(request: NextRequest, context: Context) {
       if (reply.rows.length === 0) {
         return NextResponse.json({ error: 'Comment not found' }, { status: 404 });
       }
-      return NextResponse.json(reply.rows[0], { status: 201 });
+      return NextResponse.json(await withAvatar(reply.rows[0], userId), { status: 201 });
     }
 
     const res = await query(
@@ -113,7 +122,7 @@ export async function POST(request: NextRequest, context: Context) {
        RETURNING id, author_name, body, created_at`,
       [post.id, userId, authorName, body]
     );
-    return NextResponse.json(res.rows[0], { status: 201 });
+    return NextResponse.json(await withAvatar(res.rows[0], userId), { status: 201 });
   } catch (error) {
     console.error('POST /api/posts/[slug]/comments error:', error);
     return NextResponse.json({ error: 'Failed to save comment' }, { status: 500 });
