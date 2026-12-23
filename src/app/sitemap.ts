@@ -11,6 +11,7 @@ const PAGES = [
   '/about',
   '/mission',
   '/contact',
+  '/careers',
   '/privacy-policy',
   '/terms',
   '/disclaimer',

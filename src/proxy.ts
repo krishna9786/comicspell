@@ -9,9 +9,6 @@ const isPublicRoute = createRouteMatcher([
 const isProtectedRoute = createRouteMatcher([
   '/admin(.*)',
   '/write-for-us(.*)',
-  '/roles(.*)',
-  '/careers(.*)',
-  '/view-all-roles(.*)',
 ]);
 
 export default clerkMiddleware(async (auth, request) => {

@@ -36,7 +36,7 @@ const getRolesByCategory = (category: Role['category']) =>
 // Reusable component for a role card
 const RoleCard = ({ title, type, description }: Omit<Role, 'id' | 'category'>) => (
   <div className="bg-zinc-900/60 border border-zinc-800 p-6 rounded-2xl space-y-3 hover:border-[#b5ff42]/30 transition group">
-    <div className="flex justify-between items-start gap-4">
+    <div className="flex flex-wrap sm:flex-nowrap justify-between items-start gap-x-4 gap-y-2">
       <h3 className="text-xl font-semibold text-white group-hover:text-[#b5ff42] transition">{title}</h3>
       <span className="text-xs px-3 py-1 rounded-full bg-zinc-800 text-zinc-300 whitespace-nowrap">{type}</span>
     </div>
