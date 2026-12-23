@@ -234,7 +234,7 @@ export default function Home() {
                       : '';
                 const authorName = article.author || 'Admin';
                 const authorHref = `/user-profile/${encodeURIComponent(
-                  nameToSlug(authorName) || 'admin'
+                  article.author_slug || nameToSlug(authorName) || 'admin'
                 )}`;
 
                 return (

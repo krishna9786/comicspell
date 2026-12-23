@@ -396,7 +396,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
 
   const heroImage = post?.image_url || DEFAULT_HERO_IMAGE;
   const authorDisplay = post?.author || 'Comicspell';
-  const authorHref = `/user-profile/${encodeURIComponent(nameToSlug(authorDisplay) || 'admin')}`;
+  const authorHref = `/user-profile/${encodeURIComponent(post?.author_slug || nameToSlug(authorDisplay) || 'admin')}`;
   const dateDisplay = post?.published_on
     ? new Date(post.published_on).toLocaleDateString('en-GB', {
         day: 'numeric',
