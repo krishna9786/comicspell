@@ -187,7 +187,11 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
   const [isEditingName, setIsEditingName] = useState(false);
   const [tempName, setTempName] = useState(initialName);
 
-  const [bio, setBio] = useState('Comic book enthusiast & anime writer.');
+  const [bio, setBio] = useState('');
+  const [isProfileLoaded, setIsProfileLoaded] = useState(false);
+  // What the owner has typed but not saved yet.
+  const [bioDraft, setBioDraft] = useState<string | null>(null);
+  const [bioStatus, setBioStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const [profileAvatarUrl, setProfileAvatarUrl] = useState<string | null>(null);
   const [profileCoverUrl, setProfileCoverUrl] = useState<string | null>(null);
   const [coverPhoto, setCoverPhoto] = useState<string | null>(null);
@@ -210,10 +214,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   // "Which Fan Are You?" State
-  const [fandom, setFandom] = useState<{ name: string; emoji: string } | null>({
-    name: 'Anime',
-    emoji: '🍥',
-  });
+  const [fandom, setFandom] = useState<{ name: string; emoji: string } | null>(null);
   const [isChoosingFandom, setIsChoosingFandom] = useState(false);
 
   const fandomOptions = [
@@ -247,7 +248,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
   const hasInitializedLevelRef = useRef(false);
   const prevLevelRef = useRef(1);
 
-  async function persistProfile(payload: {
+  async function saveProfile(payload: {
     displayName?: string | null;
     bio?: string | null;
     fandom?: string | null;
@@ -255,7 +256,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
     coverUrl?: string | null;
     contactEmail?: string | null;
     instagramUrl?: string | null;
-  }) {
+  }): Promise<boolean> {
     try {
       const res = await fetch(`/api/profiles/${encodeURIComponent(targetSlug)}`, {
         method: 'POST',
@@ -263,8 +264,15 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
         body: JSON.stringify(payload),
       });
       if (!res.ok) throw new Error(`Status ${res.status}`);
+      return true;
     } catch (err) {
       console.error('Failed to persist profile:', err);
+      return false;
+    }
+  }
+
+  async function persistProfile(payload: Parameters<typeof saveProfile>[0]) {
+    if (!(await saveProfile(payload))) {
       alert('Your change could not be saved. Please refresh the page and try again.');
     }
   }
@@ -298,9 +306,8 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
           setTempName(fallbackName);
         }
 
-        if (data.bio !== null && data.bio !== undefined) {
-          setBio(data.bio);
-        }
+        setBio(data.bio ?? '');
+        setIsProfileLoaded(true);
 
         if (data.fandom) {
           const matched = fandomOptions.find(
@@ -522,9 +529,17 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
     setIsEditingName(false);
   };
 
-  const handleBioBlur = async () => {
-    if (!isOwner) return;
-    await persistProfile({ bio });
+  const handleSaveBio = async () => {
+    if (!isOwner || bioDraft === null || bioStatus === 'saving') return;
+    const cleaned = bioDraft.trim();
+    setBioStatus('saving');
+    if (await saveProfile({ bio: cleaned })) {
+      setBio(cleaned);
+      setBioDraft(null);
+      setBioStatus('saved');
+    } else {
+      setBioStatus('failed');
+    }
   };
 
   const handleSaveContactInfo = async () => {
@@ -993,22 +1008,24 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
               </div>
 
               <div className="relative">
-                <button
-                  onClick={() => isOwner && setIsChoosingFandom(!isChoosingFandom)}
-                  className={`inline-flex items-center gap-2 px-3 py-1 bg-zinc-900 border border-zinc-800 rounded-full text-zinc-200 text-xs font-bold transition duration-300 shadow-md group ${
-                    isOwner
-                      ? 'hover:border-[#b5ff42] hover:text-white transform hover:scale-105 active:scale-95 cursor-pointer'
-                      : 'cursor-default'
-                  }`}
-                >
-                  <span className="animate-bounce">{fandom ? fandom.emoji : '🎯'}</span>
-                  <span>{fandom ? `Fan of: ${fandom.name}` : 'Which Fan Are You?'}</span>
-                  {isOwner && (
-                    <span className="text-[10px] text-[#b5ff42] group-hover:rotate-180 transition-transform duration-300">
-                      ▼
-                    </span>
-                  )}
-                </button>
+                {(isOwner || fandom) && (
+                  <button
+                    onClick={() => isOwner && setIsChoosingFandom(!isChoosingFandom)}
+                    className={`inline-flex items-center gap-2 px-3 py-1 bg-zinc-900 border border-zinc-800 rounded-full text-zinc-200 text-xs font-bold transition duration-300 shadow-md group ${
+                      isOwner
+                        ? 'hover:border-[#b5ff42] hover:text-white transform hover:scale-105 active:scale-95 cursor-pointer'
+                        : 'cursor-default'
+                    }`}
+                  >
+                    <span className="animate-bounce">{fandom ? fandom.emoji : '🎯'}</span>
+                    <span>{fandom ? `Fan of: ${fandom.name}` : 'Which Fan Are You?'}</span>
+                    {isOwner && (
+                      <span className="text-[10px] text-[#b5ff42] group-hover:rotate-180 transition-transform duration-300">
+                        ▼
+                      </span>
+                    )}
+                  </button>
+                )}
 
                 {isChoosingFandom && isOwner && (
                   <div className="absolute left-0 md:left-auto md:right-0 top-10 z-50 bg-zinc-900 border border-zinc-800 p-3 rounded-xl shadow-2xl w-56 text-left space-y-1.5">
@@ -1053,14 +1070,45 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
               Bio
             </h2>
             {isOwner ? (
-              <textarea
-                value={bio}
-                onChange={(e) => setBio(e.target.value)}
-                onBlur={handleBioBlur}
-                className="w-full bg-black border border-zinc-800 rounded-lg p-3 text-sm text-zinc-200 focus:outline-none focus:border-[#b5ff42] resize-none h-24"
-              ></textarea>
+              <>
+                <textarea
+                  aria-label="Bio"
+                  value={bioDraft ?? bio}
+                  disabled={!isProfileLoaded || bioStatus === 'saving'}
+                  placeholder="Write a short bio about yourself"
+                  onChange={(e) => {
+                    setBioDraft(e.target.value);
+                    setBioStatus('idle');
+                  }}
+                  className="w-full bg-black border border-zinc-800 rounded-lg p-3 text-sm text-zinc-200 focus:outline-none focus:border-[#b5ff42] resize-none h-24"
+                ></textarea>
+                <div className="flex items-center justify-between gap-3 mt-2">
+                  <p
+                    role="status"
+                    className={`text-xs ${bioStatus === 'failed' ? 'text-red-400' : 'text-zinc-400'}`}
+                  >
+                    {bioStatus === 'failed'
+                      ? 'Your bio could not be saved. Please try again.'
+                      : bioStatus === 'saved'
+                        ? 'Bio saved.'
+                        : ''}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleSaveBio}
+                    disabled={bioDraft === null || bioStatus === 'saving'}
+                    className="shrink-0 bg-[#b5ff42] text-black text-xs font-bold px-3 py-1.5 rounded cursor-pointer hover:bg-[#a2ef2d] disabled:opacity-40 disabled:cursor-default"
+                  >
+                    {bioStatus === 'saving' ? 'Saving...' : 'Save bio'}
+                  </button>
+                </div>
+              </>
             ) : (
-              <p className="text-sm text-zinc-300 leading-relaxed">{bio}</p>
+              <p
+                className={`text-sm leading-relaxed whitespace-pre-line ${bio ? 'text-zinc-300' : 'text-zinc-500'}`}
+              >
+                {bio || (isProfileLoaded ? 'No bio yet.' : '')}
+              </p>
             )}
           </div>
 
