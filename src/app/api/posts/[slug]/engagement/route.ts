@@ -4,6 +4,7 @@ import { auth } from '@clerk/nextjs/server';
 import type { NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { findPublishedPost } from '@/lib/posts';
+import { ensureVisitorCookie, recordView } from '@/lib/views';
 
 let tablesReady: Promise<void> | undefined;
 
@@ -39,7 +40,7 @@ async function createEngagementTables() {
 }
 
 export async function GET(
-  _request: NextRequest,
+  request: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
   try {
@@ -75,7 +76,7 @@ export async function GET(
       Number(likesRes.rows[0]?.count || 0)
     );
 
-    return NextResponse.json(
+    const response = NextResponse.json(
       {
         postId: post.id,
         slug: post.slug,
@@ -87,6 +88,8 @@ export async function GET(
       },
       { status: 200 }
     );
+    ensureVisitorCookie(request, response);
+    return response;
   } catch (error) {
     console.error('GET /api/posts/[slug]/engagement error:', error);
     return NextResponse.json({ error: 'Failed to load engagement' }, { status: 500 });
@@ -109,27 +112,20 @@ export async function POST(
     const body = await request.json();
     const action = body?.action;
 
-    if (action === 'view') {
-      const updated = await query(
-        `
-        UPDATE posts
-        SET views_count = COALESCE(views_count, 0) + 1
-        WHERE id = $1
-        RETURNING views_count
-        `,
-        [post.id]
-      );
+    const { userId } = await auth();
 
+    if (action === 'view') {
+      const newTotal = await recordView(request, post.id, userId);
       return NextResponse.json(
         {
           success: true,
-          viewsCount: Number(updated.rows[0]?.views_count || 0),
+          counted: newTotal !== null,
+          viewsCount: newTotal ?? Number(post.views_count || 0),
         },
         { status: 200 }
       );
     }
 
-    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }

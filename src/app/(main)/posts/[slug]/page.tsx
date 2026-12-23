@@ -2,7 +2,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@clerk/nextjs';
 import React from 'react';
@@ -163,6 +163,19 @@ function renderArticleBody(rawContent: string) {
   });
 }
 
+// Resolves once the tab is on screen; a tab opened in the background waits.
+function whenVisible(signal: AbortSignal) {
+  return new Promise<void>((resolve) => {
+    if (document.visibilityState === 'visible') return resolve();
+    const check = () => {
+      if (document.visibilityState !== 'visible') return;
+      document.removeEventListener('visibilitychange', check);
+      resolve();
+    };
+    document.addEventListener('visibilitychange', check, { signal });
+  });
+}
+
 export default function ArticlePage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = React.use(params);
   const slug = resolvedParams.slug;
@@ -170,12 +183,6 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
   const router = useRouter();
   const pathname = usePathname();
   const { isSignedIn, isLoaded } = useAuth();
-
-  const hasRecordedViewRef = useRef(false);
-
-  useEffect(() => {
-    hasRecordedViewRef.current = false;
-  }, [slug]);
 
   const requireLogin = () => {
     if (!isLoaded) return true;
@@ -200,6 +207,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
 
   useEffect(() => {
     let active = true;
+    const leaving = new AbortController();
 
     async function loadPostAndEngagement() {
       setIsLoadingPost(true);
@@ -237,22 +245,22 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           if (typeof nextSaved === 'boolean') setIsSaved(nextSaved);
         }
 
-        // 2. Record view once per mount (prevents +2 in StrictMode)
-        if (!hasRecordedViewRef.current) {
-          hasRecordedViewRef.current = true;
-          const viewRes = await fetch(
-            `/api/posts/${encodeURIComponent(slug)}/engagement`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'view' }),
-            }
-          );
-          if (viewRes.ok && active) {
-            const viewData = await viewRes.json();
-            const updatedViews = viewData.viewsCount ?? viewData.views_count;
-            if (typeof updatedViews === 'number') setViews(updatedViews);
+        // 2. Report the view once the article is on screen. The request above
+        // set the visitor cookie, and the server decides whether it counts.
+        if (!getEngRes.ok) return;
+        await whenVisible(leaving.signal);
+        if (!active) return;
+        const viewRes = await fetch(
+          `/api/posts/${encodeURIComponent(slug)}/engagement`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'view' }),
           }
+        );
+        if (viewRes.ok && active) {
+          const viewData = await viewRes.json();
+          if (typeof viewData.viewsCount === 'number') setViews(viewData.viewsCount);
         }
       } catch (err) {
         console.error('Failed to load post or engagement:', err);
@@ -269,6 +277,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
 
     return () => {
       active = false;
+      leaving.abort();
     };
   }, [slug]);
 
