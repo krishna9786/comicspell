@@ -403,9 +403,9 @@ export default function Footer() {
                   </a>
                 </li>
                 <li>
-                  <a href="/careers" className="hover:text-[#b5ff42] transition">
+                  <Link href="/careers" className="hover:text-[#b5ff42] transition">
                     View All Roles
-                  </a>
+                  </Link>
                 </li>
               </ul>
             </div>

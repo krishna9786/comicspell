@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { categories } from '@/lib/categories';
 import { query } from '@/lib/db';
+import { JOBS } from '@/lib/jobs';
 import { SITE_URL } from '@/lib/site';
 
 // Built on request, so new articles appear without a deploy.
@@ -42,6 +43,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   return [
     ...PAGES.map((path) => ({ url: `${SITE_URL}${path}` })),
     ...Object.keys(categories).map((slug) => ({ url: `${SITE_URL}/category/${slug}` })),
+    ...JOBS.map(({ slug }) => ({ url: `${SITE_URL}/careers/${slug}` })),
     ...(await getArticles()),
   ];
 }
