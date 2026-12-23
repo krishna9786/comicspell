@@ -7,17 +7,10 @@ import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigat
 import Image from 'next/image';
 import Link from 'next/link';
 import type { Post } from '@/lib/types';
+import { toSlug } from '@/lib/slug';
 import { uploadImage } from '@/lib/upload-image';
 
 type ProfileLink = { id?: string; slug: string; name: string; avatar: string };
-
-function nameToSlug(name: string) {
-  return name
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-}
 
 function slugToTitle(slug: string) {
   return slug
@@ -113,39 +106,81 @@ const CELEBRATION_PARTICLES = [
   { left: '92%', delay: '40ms', color: '#b5ff42', icon: '🎉' },
 ];
 
-function useProfileTarget() {
+/** The signed-in user's own page: null while loading, '' if that failed. */
+function useOwnSlug(userId: string | undefined) {
+  const [own, setOwn] = useState<{ userId: string; slug: string } | null>(null);
+
+  useEffect(() => {
+    if (!userId) return;
+    let active = true;
+
+    async function fetchOwnSlug(id: string) {
+      let slug = '';
+      try {
+        const res = await fetch('/api/my-profile', { cache: 'no-store' });
+        if (!res.ok) throw new Error(`Status ${res.status}`);
+        slug = (await res.json()).slug;
+      } catch (error) {
+        console.error('Failed to find your profile:', error);
+      }
+      if (active) setOwn({ userId: id, slug });
+    }
+
+    fetchOwnSlug(userId);
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+
+  return userId && own?.userId === userId ? own.slug : null;
+}
+
+export default function UserProfilePage() {
   const { user, isLoaded } = useUser();
   const params = useParams<{ 'user-profile'?: string[] }>();
-
   const segment = params?.['user-profile']?.[0];
   const routeSlug = segment ? decodeURIComponent(segment).toLowerCase().trim() : '';
+  const ownSlug = useOwnSlug(user?.id);
+  const targetSlug = routeSlug || ownSlug;
+
+  // Remount for each profile, so nothing from the previous one is left on screen.
+  if (targetSlug) {
+    return (
+      <UserProfile key={targetSlug} targetSlug={targetSlug} isOwner={targetSlug === ownSlug} />
+    );
+  }
+
+  return (
+    <div className="min-h-[60vh] bg-black text-white flex flex-col items-center justify-center gap-4 px-6 text-center">
+      {isLoaded && !user ? (
+        <>
+          <h1 className="text-2xl font-extrabold">Sign in to see your profile</h1>
+          <Link
+            href="/sign-in?redirect_url=%2Fuser-profile"
+            className="bg-[#b5ff42] text-black text-sm font-bold px-4 py-2 rounded-lg hover:bg-[#a2ef2d]"
+          >
+            Sign in
+          </Link>
+        </>
+      ) : ownSlug === '' ? (
+        <p className="text-sm text-red-400">
+          Your profile could not be loaded. Please refresh the page.
+        </p>
+      ) : (
+        <p className="text-sm text-zinc-500">Loading your profile...</p>
+      )}
+    </div>
+  );
+}
+
+function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boolean }) {
+  const { user, isLoaded } = useUser();
   const loggedInName = user?.fullName || user?.username || user?.firstName || '';
-  const loggedInSlug = nameToSlug(loggedInName);
-  const targetSlug = routeSlug || loggedInSlug || 'krishna-nand';
-
-  return { user, isLoaded, routeSlug, loggedInName, loggedInSlug, targetSlug };
-}
-
-// Remount for each profile, so nothing from the previous one is left on screen.
-export default function UserProfilePage() {
-  const { targetSlug } = useProfileTarget();
-  return <UserProfile key={targetSlug} />;
-}
-
-function UserProfile() {
-  const { user, isLoaded, routeSlug, loggedInName, loggedInSlug, targetSlug } =
-    useProfileTarget();
   const router = useRouter();
   const pathname = usePathname();
 
-  const isOwner = useMemo(() => {
-    if (!user) return false;
-    if (!routeSlug) return true;
-    return routeSlug === loggedInSlug;
-  }, [user, routeSlug, loggedInSlug]);
-
   const initialName = useMemo(() => {
-    return (isOwner && loggedInName) || slugToTitle(targetSlug) || 'Krishna Nand';
+    return isOwner ? loggedInName || 'Reader' : slugToTitle(targetSlug);
   }, [isOwner, loggedInName, targetSlug]);
 
   const [displayName, setDisplayName] = useState(initialName);
@@ -221,15 +256,16 @@ function UserProfile() {
     contactEmail?: string | null;
     instagramUrl?: string | null;
   }) {
-    if (!targetSlug) return;
     try {
-      await fetch(`/api/profiles/${encodeURIComponent(targetSlug)}`, {
+      const res = await fetch(`/api/profiles/${encodeURIComponent(targetSlug)}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
+      if (!res.ok) throw new Error(`Status ${res.status}`);
     } catch (err) {
       console.error('Failed to persist profile:', err);
+      alert('Your change could not be saved. Please refresh the page and try again.');
     }
   }
 
@@ -243,7 +279,7 @@ function UserProfile() {
   // Load public profile + live followers/following + contact info
   useEffect(() => {
     let active = true;
-    const fallbackName = (isOwner && loggedInName) || slugToTitle(targetSlug) || 'Krishna Nand';
+    const fallbackName = isOwner ? loggedInName || 'Reader' : slugToTitle(targetSlug);
 
     async function fetchPublicProfile() {
       try {
@@ -1265,7 +1301,7 @@ function UserProfile() {
                 <p className="text-xs text-zinc-500">No followers yet.</p>
               ) : (
                 followersList.map((follower, idx) => {
-                  const fSlug = follower.slug || nameToSlug(follower.name || '');
+                  const fSlug = follower.slug || toSlug(follower.name || '');
                   return (
                     <div
                       key={follower.id || idx}
@@ -1330,7 +1366,7 @@ function UserProfile() {
                 <p className="text-xs text-zinc-500">Not following anyone yet.</p>
               ) : (
                 followingList.map((followedUser, idx) => {
-                  const fSlug = followedUser.slug || nameToSlug(followedUser.name || '');
+                  const fSlug = followedUser.slug || toSlug(followedUser.name || '');
                   return (
                     <div
                       key={followedUser.slug || idx}

@@ -2,57 +2,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/sql';
 import { auth, currentUser } from '@clerk/nextjs/server';
+import { accountName, ensureProfileTables, getOwnProfileSlug } from '@/lib/profiles';
 import { toSlug } from '@/lib/slug';
-
-let tablesReady: Promise<void> | undefined;
-
-// Once per server process, not on every request.
-function ensureProfileTables() {
-  tablesReady ??= createProfileTables().catch((error) => {
-    tablesReady = undefined;
-    throw error;
-  });
-  return tablesReady;
-}
-
-async function createProfileTables() {
-  await sql`
-    CREATE TABLE IF NOT EXISTS author_profiles (
-      slug TEXT PRIMARY KEY,
-      clerk_id TEXT,
-      display_name TEXT,
-      bio TEXT,
-      fandom TEXT,
-      avatar_url TEXT,
-      cover_url TEXT,
-      contact_email TEXT,
-      instagram_url TEXT,
-      updated_at TIMESTAMP DEFAULT NOW()
-    )
-  `;
-
-  await sql`
-    ALTER TABLE author_profiles
-    ADD COLUMN IF NOT EXISTS clerk_id TEXT,
-    ADD COLUMN IF NOT EXISTS contact_email TEXT,
-    ADD COLUMN IF NOT EXISTS instagram_url TEXT
-  `;
-
-  await sql`
-    CREATE TABLE IF NOT EXISTS user_follows (
-      id SERIAL PRIMARY KEY,
-      follower_id TEXT NOT NULL,
-      follower_slug TEXT,
-      follower_name TEXT,
-      follower_avatar TEXT,
-      following_slug TEXT NOT NULL,
-      following_name TEXT,
-      following_avatar TEXT,
-      created_at TIMESTAMP DEFAULT NOW(),
-      UNIQUE (follower_id, following_slug)
-    )
-  `;
-}
 
 export async function GET(
   _req: NextRequest,
@@ -90,7 +41,7 @@ export async function GET(
         COALESCE(ap.avatar_url, uf.follower_avatar, '') AS avatar
       FROM user_follows uf
       LEFT JOIN author_profiles ap
-        ON ap.clerk_id = uf.follower_id OR ap.slug = uf.follower_slug
+        ON ap.clerk_id = uf.follower_id
       WHERE uf.following_slug = ${cleanSlug}
       ORDER BY uf.created_at DESC
     `;
@@ -102,8 +53,10 @@ export async function GET(
         COALESCE(ap.avatar_url, uf.following_avatar, '') AS avatar
       FROM user_follows uf
       LEFT JOIN author_profiles ap ON ap.slug = uf.following_slug
-      WHERE uf.follower_slug = ${cleanSlug}
-        OR (${profile?.clerk_id ?? null}::text IS NOT NULL AND uf.follower_id = ${profile?.clerk_id ?? null}::text)
+      WHERE CASE
+        WHEN ${profile?.clerk_id ?? null}::text IS NULL THEN uf.follower_slug = ${cleanSlug}
+        ELSE uf.follower_id = ${profile?.clerk_id ?? null}::text
+      END
       ORDER BY uf.created_at DESC
     `;
 
@@ -155,9 +108,8 @@ export async function POST(
     // Toggle Follow / Unfollow
     if (body?.action === 'follow') {
       const user = await currentUser();
-      const followerName =
-        user?.fullName || user?.username || user?.firstName || 'Reader';
-      const followerSlug = toSlug(followerName);
+      const followerName = accountName(user) || 'Reader';
+      const followerSlug = await getOwnProfileSlug(userId, user);
       const followerAvatar = user?.imageUrl || '';
 
       const targetRows = await sql`
@@ -215,7 +167,7 @@ export async function POST(
           COALESCE(ap.avatar_url, uf.follower_avatar, '') AS avatar
         FROM user_follows uf
         LEFT JOIN author_profiles ap
-          ON ap.clerk_id = uf.follower_id OR ap.slug = uf.follower_slug
+          ON ap.clerk_id = uf.follower_id
         WHERE uf.following_slug = ${cleanSlug}
         ORDER BY uf.created_at DESC
       `;
@@ -228,17 +180,9 @@ export async function POST(
       });
     }
 
-    // Update profile & contact fields. A profile belongs to the account that claimed
-    // it; an unclaimed one can only be claimed by the user whose name it matches.
-    const [existingProfile] = await sql`
-      SELECT clerk_id FROM author_profiles WHERE slug = ${cleanSlug} LIMIT 1
-    `;
-    if (existingProfile?.clerk_id !== userId) {
-      const user = await currentUser();
-      const ownSlug = toSlug(user?.fullName || user?.username || user?.firstName || '');
-      if (existingProfile?.clerk_id || !ownSlug || ownSlug !== cleanSlug) {
-        return NextResponse.json({ error: 'This is not your profile' }, { status: 403 });
-      }
+    // Update profile & contact fields. The first save claims the page.
+    if (cleanSlug !== (await getOwnProfileSlug(userId, await currentUser()))) {
+      return NextResponse.json({ error: 'This is not your profile' }, { status: 403 });
     }
 
     const rows = await sql`
