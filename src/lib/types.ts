@@ -1,0 +1,18 @@
+// A row of the `posts` table as the API returns it. Lists leave out `content`.
+export interface Post {
+  id: number;
+  slug: string;
+  title: string;
+  content?: string;
+  short_description?: string | null;
+  author?: string | null;
+  category?: string | null;
+  image_url?: string | null;
+  image_credit?: string | null;
+  status?: string | null;
+  is_published?: boolean | null;
+  published_on?: string | null;
+  created_at?: string | null;
+  views_count?: number;
+  likes_count?: number;
+}

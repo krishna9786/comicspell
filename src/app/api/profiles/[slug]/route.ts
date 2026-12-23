@@ -1,19 +1,21 @@
 // src/app/api/profiles/[slug]/route.ts
 import { NextRequest, NextResponse } from 'next/server';
-import { neon } from '@neondatabase/serverless';
-import { getAuth, currentUser } from '@clerk/nextjs/server';
+import { sql } from '@/lib/sql';
+import { auth, currentUser } from '@clerk/nextjs/server';
+import { toSlug } from '@/lib/slug';
 
-const sql = neon(process.env.DATABASE_URL!);
+let tablesReady: Promise<void> | undefined;
 
-function toSlug(value: string) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
+// Once per server process, not on every request.
+function ensureProfileTables() {
+  tablesReady ??= createProfileTables().catch((error) => {
+    tablesReady = undefined;
+    throw error;
+  });
+  return tablesReady;
 }
 
-async function ensureProfileTables() {
+async function createProfileTables() {
   await sql`
     CREATE TABLE IF NOT EXISTS author_profiles (
       slug TEXT PRIMARY KEY,
@@ -53,14 +55,14 @@ async function ensureProfileTables() {
 }
 
 export async function GET(
-  req: NextRequest,
+  _req: NextRequest,
   context: { params: Promise<{ slug: string }> }
 ) {
   try {
     await ensureProfileTables();
     const { slug } = await context.params;
     const cleanSlug = toSlug(decodeURIComponent(slug));
-    const { userId } = getAuth(req);
+    const { userId } = await auth();
 
     const rows = await sql`
       SELECT
@@ -140,7 +142,7 @@ export async function POST(
   context: { params: Promise<{ slug: string }> }
 ) {
   try {
-    const { userId } = getAuth(req);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -226,7 +228,19 @@ export async function POST(
       });
     }
 
-    // Update profile & contact fields
+    // Update profile & contact fields. A profile belongs to the account that claimed
+    // it; an unclaimed one can only be claimed by the user whose name it matches.
+    const [existingProfile] = await sql`
+      SELECT clerk_id FROM author_profiles WHERE slug = ${cleanSlug} LIMIT 1
+    `;
+    if (existingProfile?.clerk_id !== userId) {
+      const user = await currentUser();
+      const ownSlug = toSlug(user?.fullName || user?.username || user?.firstName || '');
+      if (existingProfile?.clerk_id || !ownSlug || ownSlug !== cleanSlug) {
+        return NextResponse.json({ error: 'This is not your profile' }, { status: 403 });
+      }
+    }
+
     const rows = await sql`
       INSERT INTO author_profiles (
         slug,
@@ -262,6 +276,7 @@ export async function POST(
         contact_email = COALESCE(EXCLUDED.contact_email, author_profiles.contact_email),
         instagram_url = COALESCE(EXCLUDED.instagram_url, author_profiles.instagram_url),
         updated_at = NOW()
+      WHERE author_profiles.clerk_id IS NULL OR author_profiles.clerk_id = EXCLUDED.clerk_id
       RETURNING
         slug,
         display_name,
@@ -274,6 +289,9 @@ export async function POST(
     `;
 
     const saved = rows[0];
+    if (!saved) {
+      return NextResponse.json({ error: 'This is not your profile' }, { status: 403 });
+    }
 
     return NextResponse.json({
       slug: saved.slug,

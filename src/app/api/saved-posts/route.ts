@@ -1,22 +1,17 @@
 // src/app/api/saved-posts/route.ts
 import { NextResponse } from 'next/server';
-import { Pool } from 'pg';
-import { getAuth } from '@clerk/nextjs/server';
+import { auth } from '@clerk/nextjs/server';
 import type { NextRequest } from 'next/server';
+import { query } from '@/lib/db';
 
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
-});
-
-export async function GET(request: NextRequest) {
+export async function GET() {
   try {
-    const { userId } = getAuth(request);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ posts: [] }, { status: 200 });
     }
 
-    const res = await pool.query(
+    const res = await query(
       `SELECT
          p.id,
          p.title,
@@ -31,7 +26,7 @@ export async function GET(request: NextRequest) {
          ps.created_at AS saved_at
        FROM post_saves ps
        INNER JOIN posts p ON p.id = ps.post_id
-       WHERE ps.user_id = $1
+       WHERE ps.user_id = $1 AND LOWER(p.status) = 'published'
        ORDER BY ps.created_at DESC, ps.id DESC`,
       [userId]
     );
@@ -45,7 +40,7 @@ export async function GET(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   try {
-    const { userId } = getAuth(request);
+    const { userId } = await auth();
     if (!userId) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
@@ -58,7 +53,7 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: 'Valid postId is required' }, { status: 400 });
     }
 
-    await pool.query(
+    await query(
       `DELETE FROM post_saves WHERE user_id = $1 AND post_id = $2`,
       [userId, numericPostId]
     );

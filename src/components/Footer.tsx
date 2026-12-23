@@ -2,6 +2,7 @@
 'use client';
 
 import React, { useState, useRef, useEffect } from 'react';
+import Link from 'next/link';
 
 const NEWSLETTER_TOPICS = [
   'Marvel',
@@ -38,11 +39,6 @@ export default function Footer() {
     setSelectedTopics((prev) =>
       prev.includes(topic) ? prev.filter((item) => item !== topic) : [...prev, topic]
     );
-  };
-
-  const handleReload = (e: React.MouseEvent) => {
-    e.preventDefault();
-    window.location.href = '/';
   };
 
   const handleSubscribe = async (e: React.FormEvent) => {
@@ -108,9 +104,8 @@ export default function Footer() {
         <div className="grid grid-cols-1 md:grid-cols-12 gap-8 lg:gap-10 items-start">
           {/* Column 1: Logo, Socials, & Email (Span 3) */}
           <div className="space-y-6 md:col-span-3">
-            <a
+            <Link
               href="/"
-              onClick={handleReload}
               className="inline-flex flex-col items-center gap-1.5 rounded-xl shadow-[0_0_24px_rgba(181,255,66,0.16)] hover:scale-[1.02] transition cursor-pointer"
             >
               <img
@@ -121,7 +116,7 @@ export default function Footer() {
               <span className="text-[#b5ff42] font-extrabold text-[11px] tracking-widest uppercase">
                 Comicspell
               </span>
-            </a>
+            </Link>
 
             <div className="flex items-center space-x-3 text-white">
               <a

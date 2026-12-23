@@ -22,9 +22,9 @@ export default function TermsOfServicePage() {
 
       <section className="space-y-6 text-zinc-400 border-t border-zinc-800 pt-12">
         <p>
-          Welcome to Comicspell ("we," "our," or "us"). These Terms of Service ("Terms," 
-          "Agreement") govern your use of our website located at comicspell.com (the 
-          "Site") and our services (collectively, the "Service").
+          Welcome to Comicspell (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). These Terms of Service (&quot;Terms,&quot; 
+          &quot;Agreement&quot;) govern your use of our website located at comicspell.com (the 
+          &quot;Site&quot;) and our services (collectively, the &quot;Service&quot;).
         </p>
         <p>
           Please read these Terms carefully before using our Service. By accessing or 
@@ -65,15 +65,15 @@ export default function TermsOfServicePage() {
           <p>
             Unless otherwise indicated, the Service is our proprietary property and all 
             source code, databases, functionality, software, website designs, audio, 
-            video, text, photographs, and graphics on the Site (collectively, the "Content") 
-            and the trademarks, service marks, and logos contained therein (the "Marks") 
+            video, text, photographs, and graphics on the Site (collectively, the &quot;Content&quot;) 
+            and the trademarks, service marks, and logos contained therein (the &quot;Marks&quot;) 
             are owned or controlled by us or licensed to us, and are protected by copyright 
             and trademark laws and various other intellectual property rights and unfair 
             competition laws of the United States, foreign jurisdictions, and international 
             conventions.
           </p>
           <p>
-            The Content and the Marks are provided on the Site "AS IS" for your information 
+            The Content and the Marks are provided on the Site &quot;AS IS&quot; for your information 
             and personal use only. Except as expressly provided in these Terms of Service, 
             no part of the Service and no Content or Marks may be copied, reproduced, 
             aggregated, republished, uploaded, posted, publicly displayed, encoded, 
@@ -94,7 +94,7 @@ export default function TermsOfServicePage() {
             publish, distribute, or broadcast content and materials to us or on the Service, 
             including but not limited to text, writings, video, audio, photographs, graphics, 
             comments, suggestions, or personal information or other material (collectively, 
-            "Contributions"). Contributions may be viewable by other users of the Service and 
+            &quot;Contributions&quot;). Contributions may be viewable by other users of the Service and 
             through third-party websites.
           </p>
           <p>
@@ -131,7 +131,7 @@ export default function TermsOfServicePage() {
           </h2>
           <p>
             We reserve the right, at our sole discretion, to modify or replace these Terms 
-            at any time. If a revision is material we will try to provide at least 30 days' 
+            at any time. If a revision is material we will try to provide at least 30 days&apos; 
             notice prior to any new terms taking effect. What constitutes a material change 
             will be determined at our sole discretion.
           </p>

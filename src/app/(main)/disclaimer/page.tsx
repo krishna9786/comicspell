@@ -26,8 +26,8 @@ export default function DisclaimerPage() {
           Introduction
         </h2>
         <p>
-          The information provided by Comicspell ("we," "our," or "us") on comicspell.com 
-          (the "Site") and our services is for general informational purposes only. 
+          The information provided by Comicspell (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) on comicspell.com 
+          (the &quot;Site&quot;) and our services is for general informational purposes only. 
           All information on the Site and our services is provided in good faith, however, 
           we make no representation or warranty of any kind, express or implied, regarding 
           the accuracy, adequacy, validity, reliability, availability, or completeness of 
@@ -73,7 +73,7 @@ export default function DisclaimerPage() {
             While we have made every attempt to ensure that the information contained 
             in this site has been obtained from reliable sources, Comicspell is not 
             responsible for any errors or omissions, or for the results obtained from 
-            the use of this information. All information in this site is provided "as is", 
+            the use of this information. All information in this site is provided &quot;as is&quot;, 
             with no guarantee of completeness, accuracy, timeliness or of the results 
             obtained from the use of this information, and without warranty of any kind, 
             express or implied, including, but not limited to warranties of performance, 
@@ -99,7 +99,7 @@ export default function DisclaimerPage() {
             scholarship, or research.
           </p>
           <p>
-            We believe this constitutes a "fair use" of any such copyrighted material 
+            We believe this constitutes a &quot;fair use&quot; of any such copyrighted material 
             as provided for in section 107 of the United States Copyright Law. If you 
             wish to use copyrighted material from this Site for your own purposes that 
             go beyond fair use, you must obtain permission from the copyright owner.

@@ -1,0 +1,43 @@
+import 'server-only';
+import { auth, clerkClient } from '@clerk/nextjs/server';
+
+const CACHE_MS = 60_000;
+const cache = new Map<string, { email: string | null; expires: number }>();
+
+function adminEmails() {
+  return (process.env.ADMIN_EMAILS || 'krishna97inbox@gmail.com')
+    .split(',')
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+// Looking the user up is a network call to Clerk, so remember the answer briefly.
+async function getPrimaryEmail(userId: string) {
+  const cached = cache.get(userId);
+  if (cached && cached.expires > Date.now()) return cached.email;
+
+  const client = await clerkClient();
+  const user = await client.users.getUser(userId);
+  const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId);
+  const email =
+    primary?.verification?.status === 'verified' ? primary.emailAddress.toLowerCase() : null;
+
+  if (cache.size > 500) cache.clear();
+  cache.set(userId, { email, expires: Date.now() + CACHE_MS });
+  return email;
+}
+
+/** The signed-in admin, or null for everyone else. */
+export async function getAdmin() {
+  const { userId } = await auth();
+  if (!userId) return null;
+  const email = await getPrimaryEmail(userId);
+  return email && adminEmails().includes(email) ? { userId, email } : null;
+}
+
+/** For Server Actions, which can be called without rendering the admin page. */
+export async function requireAdmin() {
+  const admin = await getAdmin();
+  if (!admin) throw new Error('Unauthorized');
+  return admin;
+}
