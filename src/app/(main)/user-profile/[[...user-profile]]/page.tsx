@@ -214,10 +214,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
   const [copiedEmail, setCopiedEmail] = useState(false);
 
   // "Which Fan Are You?" State
-  const [fandom, setFandom] = useState<{ name: string; emoji: string } | null>({
-    name: 'Anime',
-    emoji: '🍥',
-  });
+  const [fandom, setFandom] = useState<{ name: string; emoji: string } | null>(null);
   const [isChoosingFandom, setIsChoosingFandom] = useState(false);
 
   const fandomOptions = [
@@ -1011,22 +1008,24 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
               </div>
 
               <div className="relative">
-                <button
-                  onClick={() => isOwner && setIsChoosingFandom(!isChoosingFandom)}
-                  className={`inline-flex items-center gap-2 px-3 py-1 bg-zinc-900 border border-zinc-800 rounded-full text-zinc-200 text-xs font-bold transition duration-300 shadow-md group ${
-                    isOwner
-                      ? 'hover:border-[#b5ff42] hover:text-white transform hover:scale-105 active:scale-95 cursor-pointer'
-                      : 'cursor-default'
-                  }`}
-                >
-                  <span className="animate-bounce">{fandom ? fandom.emoji : '🎯'}</span>
-                  <span>{fandom ? `Fan of: ${fandom.name}` : 'Which Fan Are You?'}</span>
-                  {isOwner && (
-                    <span className="text-[10px] text-[#b5ff42] group-hover:rotate-180 transition-transform duration-300">
-                      ▼
-                    </span>
-                  )}
-                </button>
+                {(isOwner || fandom) && (
+                  <button
+                    onClick={() => isOwner && setIsChoosingFandom(!isChoosingFandom)}
+                    className={`inline-flex items-center gap-2 px-3 py-1 bg-zinc-900 border border-zinc-800 rounded-full text-zinc-200 text-xs font-bold transition duration-300 shadow-md group ${
+                      isOwner
+                        ? 'hover:border-[#b5ff42] hover:text-white transform hover:scale-105 active:scale-95 cursor-pointer'
+                        : 'cursor-default'
+                    }`}
+                  >
+                    <span className="animate-bounce">{fandom ? fandom.emoji : '🎯'}</span>
+                    <span>{fandom ? `Fan of: ${fandom.name}` : 'Which Fan Are You?'}</span>
+                    {isOwner && (
+                      <span className="text-[10px] text-[#b5ff42] group-hover:rotate-180 transition-transform duration-300">
+                        ▼
+                      </span>
+                    )}
+                  </button>
+                )}
 
                 {isChoosingFandom && isOwner && (
                   <div className="absolute left-0 md:left-auto md:right-0 top-10 z-50 bg-zinc-900 border border-zinc-800 p-3 rounded-xl shadow-2xl w-56 text-left space-y-1.5">
