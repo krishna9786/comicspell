@@ -2,7 +2,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/sql';
 import { auth, currentUser } from '@clerk/nextjs/server';
-import { accountName, ensureProfileTables, getOwnProfileSlug } from '@/lib/profiles';
+import {
+  accountName,
+  ensureProfileTables,
+  findProfilePage,
+  getAccountDetails,
+  getOwnProfileSlug,
+} from '@/lib/profiles';
 import { toSlug } from '@/lib/slug';
 
 export async function GET(
@@ -12,7 +18,8 @@ export async function GET(
   try {
     await ensureProfileTables();
     const { slug } = await context.params;
-    const cleanSlug = toSlug(decodeURIComponent(slug));
+    const page = await findProfilePage(toSlug(decodeURIComponent(slug)));
+    const cleanSlug = page.slug;
     const { userId } = await auth();
 
     const rows = await sql`
@@ -32,6 +39,10 @@ export async function GET(
     `;
 
     const profile = rows[0] || null;
+    const account =
+      page.clerkId && !(profile?.display_name && profile?.avatar_url)
+        ? await getAccountDetails(page.clerkId)
+        : null;
 
     const followersRows = await sql`
       SELECT
@@ -71,10 +82,10 @@ export async function GET(
 
     return NextResponse.json({
       slug: cleanSlug,
-      displayName: profile?.display_name ?? null,
+      displayName: profile?.display_name || page.byline || account?.name || null,
       bio: profile?.bio ?? null,
       fandom: profile?.fandom ?? null,
-      avatarUrl: profile?.avatar_url ?? null,
+      avatarUrl: profile?.avatar_url || account?.picture || null,
       coverUrl: profile?.cover_url ?? null,
       contactEmail: profile?.contact_email ?? null,
       instagramUrl: profile?.instagram_url ?? null,

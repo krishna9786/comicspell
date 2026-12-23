@@ -1,7 +1,7 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
-import type { User } from '@clerk/nextjs/server';
-import { isAdmin } from '@/lib/admin';
+import { clerkClient, type User } from '@clerk/nextjs/server';
+import { getAdminIds, isAdmin } from '@/lib/admin';
 import { toSlug } from '@/lib/slug';
 import { sql } from '@/lib/sql';
 
@@ -62,8 +62,8 @@ export function accountName(user: User | null) {
 type Account = { clerk_id: string; byline: string | null; saved_slug: string | null };
 type Writer = Account & { first_written: Date | string };
 
-// Pages belong to accounts since this date. Older articles under the admin's name
-// were written by the admin, through accounts they no longer use.
+// Pages belong to accounts since this date. Older articles were all written by the
+// admin, through accounts they no longer use.
 const PAGES_OWNED_SINCE = Date.parse('2026-12-23T04:00:00Z');
 
 // The name articles get when their writer has none.
@@ -93,6 +93,19 @@ async function getWriters() {
   `) as Writer[];
 }
 
+const isOld = (writer: Writer | undefined) =>
+  !!writer && new Date(writer.first_written).getTime() < PAGES_OWNED_SINCE;
+
+/** The page the admin saved, if any. */
+async function getAdminPage() {
+  const [page] = await sql`
+    SELECT slug FROM author_profiles
+    WHERE clerk_id = ANY(${await getAdminIds()}::text[])
+    ORDER BY updated_at LIMIT 1
+  `;
+  return page?.slug as string | undefined;
+}
+
 /**
  * The address of an account's profile page: the one they saved, or else one made
  * from their name. Whoever saved or published under a name first has the plain
@@ -102,22 +115,21 @@ async function pageOf(account: Account, writers: Writer[]) {
   if (account.saved_slug) return account.saved_slug;
 
   const id = account.clerk_id;
+  if (isOld(writers.find((w) => w.clerk_id === id))) {
+    const adminPage = await getAdminPage();
+    if (adminPage) return adminPage;
+  }
+
   const base = nameSlug(account.byline ?? '');
   if (base) {
     const sameName = writers.filter((w) => nameSlug(w.byline ?? '') === base);
     const [claim] = await sql`SELECT clerk_id FROM author_profiles WHERE slug = ${base}`;
 
-    let isTheirs: boolean;
-    if (claim?.clerk_id) {
-      const writer = sameName.find((w) => w.clerk_id === id);
-      const isOld = !!writer && new Date(writer.first_written).getTime() < PAGES_OWNED_SINCE;
-      isTheirs = isOld && (await isAdmin(claim.clerk_id));
-    } else {
-      // Someone who saved a page elsewhere doesn't hold this one.
-      const first = sameName.find((w) => !w.saved_slug);
-      isTheirs = !first || first.clerk_id === id || (await isAdmin(id));
+    // Someone who saved a page elsewhere doesn't hold this one.
+    const first = sameName.find((w) => !w.saved_slug);
+    if (!claim?.clerk_id && (!first || first.clerk_id === id || (await isAdmin(id)))) {
+      return base;
     }
-    if (isTheirs) return base;
   }
 
   const code = createHash('sha256').update(id).digest('hex').slice(0, 8);
@@ -144,4 +156,40 @@ export async function getWriterPages() {
   const writers = await getWriters();
   const pages = await Promise.all(writers.map((w) => pageOf(w, writers)));
   return new Map(writers.map((w, i) => [w.clerk_id, pages[i]]));
+}
+
+/**
+ * Whose page an address shows. An address made from a writer's name leads to the
+ * page they have now, so links from before they saved one keep working.
+ */
+export async function findProfilePage(address: string) {
+  const [saved] = await sql`SELECT clerk_id FROM author_profiles WHERE slug = ${address}`;
+  const writers = await getWriters();
+  const pages = await getWriterPages();
+  const isHeld = !!saved || [...pages.values()].includes(address);
+  const named = writers.find((w) => nameSlug(w.byline ?? '') === address);
+  const slug = isHeld || !named ? address : (pages.get(named.clerk_id) ?? address);
+
+  const [owner] = await sql`SELECT clerk_id FROM author_profiles WHERE slug = ${slug}`;
+  const writer = writers.find((w) => pages.get(w.clerk_id) === slug);
+  return {
+    slug,
+    clerkId: (owner?.clerk_id ?? writer?.clerk_id ?? null) as string | null,
+    byline: writer && nameSlug(writer.byline ?? '') ? writer.byline : null,
+  };
+}
+
+/** The name and picture on an account, for a page that has none of its own. */
+export async function getAccountDetails(clerkId: string) {
+  try {
+    const client = await clerkClient();
+    const user = await client.users.getUser(clerkId);
+    return { name: accountName(user) || null, picture: user.imageUrl || null };
+  } catch (error) {
+    // The rest of the page is still worth showing.
+    if ((error as { status?: number }).status !== 404) {
+      console.error('Failed to load account details:', error);
+    }
+    return { name: null, picture: null };
+  }
 }

@@ -38,6 +38,29 @@ export async function isAdmin(userId: string) {
   }
 }
 
+let adminIds: { ids: string[]; expires: number } | undefined;
+
+/** The accounts that can open the admin page. */
+export async function getAdminIds() {
+  if (adminIds && adminIds.expires > Date.now()) return adminIds.ids;
+
+  const emails = adminEmails();
+  const client = await clerkClient();
+  const users = await client.users.getUserList({ emailAddress: emails });
+  const ids = users.data
+    .filter((user) => {
+      const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId);
+      return (
+        primary?.verification?.status === 'verified' &&
+        emails.includes(primary.emailAddress.toLowerCase())
+      );
+    })
+    .map((user) => user.id);
+
+  adminIds = { ids, expires: Date.now() + CACHE_MS };
+  return ids;
+}
+
 /** The signed-in admin, or null for everyone else. */
 export async function getAdmin() {
   const { userId } = await auth();

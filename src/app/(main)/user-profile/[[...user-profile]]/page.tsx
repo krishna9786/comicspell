@@ -141,13 +141,18 @@ export default function UserProfilePage() {
   const segment = params?.['user-profile']?.[0];
   const routeSlug = segment ? decodeURIComponent(segment).toLowerCase().trim() : '';
   const ownSlug = useOwnSlug(user?.id);
-  const targetSlug = routeSlug || ownSlug;
+  const router = useRouter();
+
+  // Send people to their page's own address, which also works for everyone else.
+  useEffect(() => {
+    if (!routeSlug && ownSlug) {
+      router.replace(`/user-profile/${encodeURIComponent(ownSlug)}${window.location.search}`);
+    }
+  }, [routeSlug, ownSlug, router]);
 
   // Remount for each profile, so nothing from the previous one is left on screen.
-  if (targetSlug) {
-    return (
-      <UserProfile key={targetSlug} targetSlug={targetSlug} isOwner={targetSlug === ownSlug} />
-    );
+  if (routeSlug) {
+    return <UserProfile key={routeSlug} targetSlug={routeSlug} isOwner={routeSlug === ownSlug} />;
   }
 
   return (
@@ -184,6 +189,8 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
   }, [isOwner, loggedInName, targetSlug]);
 
   const [displayName, setDisplayName] = useState(initialName);
+  const [isEditing, setIsEditing] = useState(false);
+  const canEdit = isOwner && isEditing;
   const [isEditingName, setIsEditingName] = useState(false);
   const [tempName, setTempName] = useState(initialName);
 
@@ -298,6 +305,11 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
         const data = await res.json();
         if (!active || !data) return;
 
+        if (data.slug !== targetSlug) {
+          router.replace(`/user-profile/${encodeURIComponent(data.slug)}${window.location.search}`);
+          return;
+        }
+
         if (data.displayName) {
           setDisplayName(data.displayName);
           setTempName(data.displayName);
@@ -340,7 +352,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
     return () => {
       active = false;
     };
-  }, [targetSlug, isOwner, loggedInName]);
+  }, [targetSlug, isOwner, loggedInName, router]);
 
   // Fetch live articles from backend API
   useEffect(() => {
@@ -479,14 +491,14 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
 
     setIsUploadingAvatar(true);
     try {
-      if (user) {
-        await user.setProfileImage({ file });
-      }
+      // The page keeps its own copy, so it can go on without the account's picture.
+      await user?.setProfileImage({ file }).catch((err) => {
+        console.error('Failed to update the account picture:', err);
+      });
       const uploadedUrl = await uploadImageFile(file);
-      const finalUrl = uploadedUrl || user?.imageUrl || null;
-      if (finalUrl) {
-        setProfileAvatarUrl(finalUrl);
-        await persistProfile({ avatarUrl: finalUrl });
+      if (uploadedUrl) {
+        setProfileAvatarUrl(uploadedUrl);
+        await persistProfile({ avatarUrl: uploadedUrl });
       }
     } catch (err) {
       console.error('Avatar upload failed:', err);
@@ -520,26 +532,44 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
   };
 
   const handleSaveName = async () => {
-    if (!isOwner) return;
-    if (tempName.trim()) {
-      const cleaned = tempName.trim();
+    const cleaned = tempName.trim();
+    if (isOwner && cleaned && cleaned !== displayName) {
+      if (!(await saveProfile({ displayName: cleaned }))) {
+        alert('Your name could not be saved. Please try again.');
+        return false;
+      }
       setDisplayName(cleaned);
-      await persistProfile({ displayName: cleaned });
     }
     setIsEditingName(false);
+    return true;
   };
 
   const handleSaveBio = async () => {
-    if (!isOwner || bioDraft === null || bioStatus === 'saving') return;
+    if (!isOwner || bioDraft === null || bioStatus === 'saving') return true;
     const cleaned = bioDraft.trim();
     setBioStatus('saving');
     if (await saveProfile({ bio: cleaned })) {
       setBio(cleaned);
       setBioDraft(null);
       setBioStatus('saved');
-    } else {
-      setBioStatus('failed');
+      return true;
     }
+    setBioStatus('failed');
+    return false;
+  };
+
+  const handleStartEditing = () => {
+    setTempName(displayName);
+    setBioStatus('idle');
+    setIsEditing(true);
+  };
+
+  // Leaves edit mode only once everything typed has been saved.
+  const handleFinishEditing = async () => {
+    if (isEditingName && !(await handleSaveName())) return;
+    if (!(await handleSaveBio())) return;
+    setIsChoosingFandom(false);
+    setIsEditing(false);
   };
 
   const handleSaveContactInfo = async () => {
@@ -712,7 +742,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
 
         <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-black via-black/70 to-transparent pointer-events-none"></div>
 
-        {isOwner && (
+        {canEdit && (
           <label className="absolute bottom-4 right-4 bg-black/80 hover:bg-black text-[#b5ff42] border border-[#b5ff42]/30 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition z-10">
             {isUploadingCover ? 'Uploading...' : 'Change Cover'}
             <input type="file" accept="image/*" onChange={handleCoverUpload} className="hidden" />
@@ -733,9 +763,9 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                 </span>
               )}
             </div>
-            {isOwner && (
-              <label className="absolute inset-0 flex items-center justify-center bg-black/60 text-[#b5ff42] opacity-0 group-hover:opacity-100 transition rounded-full text-xs font-bold cursor-pointer">
-                {isUploadingAvatar ? 'Saving...' : 'Change'}
+            {canEdit && (
+              <label className="absolute inset-0 flex items-center justify-center bg-black/60 text-[#b5ff42] hover:bg-black/75 transition rounded-full text-xs font-bold cursor-pointer">
+                {isUploadingAvatar ? 'Saving...' : 'Change Picture'}
                 <input type="file" accept="image/*" onChange={handleAvatarUpload} className="hidden" />
               </label>
             )}
@@ -745,7 +775,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2 justify-center md:justify-start">
-                  {isEditingName && isOwner ? (
+                  {isEditingName && canEdit ? (
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
@@ -773,7 +803,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                   ) : (
                     <div className="flex items-center gap-3">
                       <h1 className="text-2xl font-black">{displayName}</h1>
-                      {isOwner && (
+                      {canEdit && (
                         <button
                           onClick={() => {
                             setTempName(displayName);
@@ -816,6 +846,16 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                 </button>
 
                 <div className="flex items-center gap-2 pl-2">
+                  {isOwner && (
+                    <button
+                      type="button"
+                      onClick={isEditing ? handleFinishEditing : handleStartEditing}
+                      disabled={!isProfileLoaded}
+                      className="px-4 py-2 rounded-lg text-xs font-bold transition cursor-pointer bg-[#b5ff42] text-black hover:bg-[#a2ef2d] disabled:opacity-40 disabled:cursor-default"
+                    >
+                      {isEditing ? 'Done' : 'Edit profile'}
+                    </button>
+                  )}
                   {!isOwner && (
                     <button
                       onClick={handleFollowToggle}
@@ -839,14 +879,14 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                         setIsEditingContact(false);
                       }}
                       className={`inline-flex items-center gap-1.5 bg-zinc-900 border border-zinc-800 hover:border-[#b5ff42]/50 text-white px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
-                        isOwner ? 'rounded-l-lg' : 'rounded-lg'
+                        canEdit ? 'rounded-l-lg' : 'rounded-lg'
                       }`}
                     >
                       <span className="text-[#b5ff42]">✉️</span>
                       <span>Message</span>
                     </button>
 
-                    {isOwner && (
+                    {canEdit && (
                       <button
                         type="button"
                         onClick={() => {
@@ -1008,18 +1048,18 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
               </div>
 
               <div className="relative">
-                {(isOwner || fandom) && (
+                {(canEdit || fandom) && (
                   <button
-                    onClick={() => isOwner && setIsChoosingFandom(!isChoosingFandom)}
+                    onClick={() => canEdit && setIsChoosingFandom(!isChoosingFandom)}
                     className={`inline-flex items-center gap-2 px-3 py-1 bg-zinc-900 border border-zinc-800 rounded-full text-zinc-200 text-xs font-bold transition duration-300 shadow-md group ${
-                      isOwner
+                      canEdit
                         ? 'hover:border-[#b5ff42] hover:text-white transform hover:scale-105 active:scale-95 cursor-pointer'
                         : 'cursor-default'
                     }`}
                   >
                     <span className="animate-bounce">{fandom ? fandom.emoji : '🎯'}</span>
                     <span>{fandom ? `Fan of: ${fandom.name}` : 'Which Fan Are You?'}</span>
-                    {isOwner && (
+                    {canEdit && (
                       <span className="text-[10px] text-[#b5ff42] group-hover:rotate-180 transition-transform duration-300">
                         ▼
                       </span>
@@ -1027,7 +1067,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                   </button>
                 )}
 
-                {isChoosingFandom && isOwner && (
+                {isChoosingFandom && canEdit && (
                   <div className="absolute left-0 md:left-auto md:right-0 top-10 z-50 bg-zinc-900 border border-zinc-800 p-3 rounded-xl shadow-2xl w-56 text-left space-y-1.5">
                     <p className="text-[10px] font-extrabold uppercase text-[#b5ff42] tracking-wider px-2 pb-1">
                       Select Your Fandom
@@ -1069,7 +1109,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
             <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-3">
               Bio
             </h2>
-            {isOwner ? (
+            {canEdit ? (
               <>
                 <textarea
                   aria-label="Bio"
