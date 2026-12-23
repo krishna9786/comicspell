@@ -3,6 +3,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
+import { uploadImage } from '@/lib/upload-image';
 import type { Post } from '@/lib/types';
 
 export type SubmitResult = { error?: string; submitted?: boolean };
@@ -723,19 +724,9 @@ const initialHtml = (() => {
   };
 
   const uploadSingleFile = async (file: File): Promise<string | null> => {
-    const formData = new FormData();
-    formData.append('file', file);
-
-    const res = await fetch('/api/upload', {
-      method: 'POST',
-      body: formData,
-    });
-    const data = await res.json();
-
-    if (data.success && data.url) {
-      return data.url;
-    }
-    alert(data.error || 'Upload failed');
+    const { url, error } = await uploadImage(file);
+    if (url) return url;
+    alert(error);
     return null;
   };
 
@@ -796,7 +787,7 @@ const initialHtml = (() => {
       const added: string[] = [];
       for (const file of selectedFiles) {
         const uploaded = await uploadSingleFile(file);
-        added.push(uploaded || URL.createObjectURL(file));
+        if (uploaded) added.push(uploaded);
       }
       setCollageImages((prev) => [...prev, ...added]);
     } finally {

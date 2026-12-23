@@ -1,72 +1,39 @@
 // src/app/api/upload/route.ts
 import { NextResponse } from 'next/server';
-import { writeFile, mkdir } from 'fs/promises';
-import path from 'path';
 import { auth } from '@clerk/nextjs/server';
+import { handleUpload, type HandleUploadBody } from '@vercel/blob/client';
+import { IMAGE_EXTENSIONS, MAX_IMAGE_SIZE, UPLOAD_FOLDER } from '@/lib/upload-image';
 
-// No SVG: it can carry scripts, and these files are served from our own domain.
-const EXTENSIONS: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'image/avif': 'avif',
-};
-
-const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
-
+// Gives a signed-in user a short-lived token to upload one image to Vercel Blob.
+// The file itself never passes through here; Blob enforces the type and size below.
 export async function POST(request: Request) {
+  const { userId } = await auth();
+  if (!userId) {
+    return NextResponse.json({ error: 'Please sign in to upload images' }, { status: 401 });
+  }
+
+  if (!process.env.BLOB_READ_WRITE_TOKEN) {
+    console.error('Image upload failed: BLOB_READ_WRITE_TOKEN is not set');
+    return NextResponse.json({ error: 'Image uploads are not set up' }, { status: 500 });
+  }
+
   try {
-    const { userId } = await auth();
-    if (!userId) {
-      return NextResponse.json(
-        { success: false, error: 'Please sign in to upload images' },
-        { status: 401 }
-      );
-    }
-
-    const data = await request.formData();
-    const file = data.get('file');
-
-    if (!(file instanceof File)) {
-      return NextResponse.json({ success: false, error: 'No file uploaded' }, { status: 400 });
-    }
-
-    const extension = EXTENSIONS[file.type];
-    if (!extension) {
-      return NextResponse.json(
-        { success: false, error: 'Please upload a JPG, PNG, WebP, GIF or AVIF image' },
-        { status: 400 }
-      );
-    }
-
-    if (file.size > MAX_FILE_SIZE) {
-      return NextResponse.json(
-        { success: false, error: 'File size exceeds 5MB limit' },
-        { status: 400 }
-      );
-    }
-
-    const bytes = await file.arrayBuffer();
-    const buffer = Buffer.from(bytes);
-
-    const uploadDir = path.join(process.cwd(), 'public', 'uploads');
-    await mkdir(uploadDir, { recursive: true });
-
-    const safeBaseName = path.parse(file.name).name.replace(/[^a-zA-Z0-9._-]/g, '-');
-    const uniqueSuffix = `${Date.now()}-${Math.round(Math.random() * 1e9)}`;
-    const filename = `${uniqueSuffix}-${safeBaseName}.${extension}`;
-    const filepath = path.join(uploadDir, filename);
-
-    await writeFile(filepath, buffer);
-
-    const url = `/uploads/${filename}`;
-    return NextResponse.json({ success: true, url }, { status: 200 });
+    const body = (await request.json()) as HandleUploadBody;
+    const result = await handleUpload({
+      body,
+      request,
+      onBeforeGenerateToken: async (pathname) => {
+        if (!pathname.startsWith(UPLOAD_FOLDER)) throw new Error('Invalid upload path');
+        return {
+          allowedContentTypes: Object.keys(IMAGE_EXTENSIONS),
+          maximumSizeInBytes: MAX_IMAGE_SIZE,
+          addRandomSuffix: true,
+        };
+      },
+    });
+    return NextResponse.json(result);
   } catch (error) {
-    console.error('Detailed Upload error:', error);
-    return NextResponse.json(
-      { success: false, error: 'Failed to upload image' },
-      { status: 500 }
-    );
+    console.error('Image upload failed:', error);
+    return NextResponse.json({ error: 'Failed to upload image' }, { status: 400 });
   }
 }
