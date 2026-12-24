@@ -6,6 +6,8 @@ import { useUser } from '@clerk/nextjs';
 import { useParams, useRouter, usePathname, useSearchParams } from 'next/navigation';
 import Image from 'next/image';
 import Link from 'next/link';
+import Pagination from '@/components/Pagination';
+import { PAGE_SIZE, countPages, readPage } from '@/lib/paging';
 import type { Post } from '@/lib/types';
 import { toSlug } from '@/lib/slug';
 import { uploadImage } from '@/lib/upload-image';
@@ -66,7 +68,7 @@ const COC_LEVELS = [
     name: 'Master League',
     badge: '👑',
     minXP: 25000,
-    perk: 'Monetization booster (+20% earnings)',
+    perk: 'Master League profile badge',
     accent: 'text-purple-300 border-purple-500/50 bg-purple-950/30',
   },
   {
@@ -209,6 +211,13 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
   const activeTab = isOwner && searchParams.get('tab') === 'saved' ? 'saved' : 'articles';
   const setActiveTab = (tab: 'articles' | 'saved') =>
     router.replace(`${pathname}?tab=${tab}`, { scroll: false });
+
+  // Views, likes and XP need every article, so the lists are cut into pages here.
+  const pageOf = (list: Post[]) => {
+    const pages = countPages(list.length);
+    const page = Math.min(readPage(searchParams.get('page')), pages);
+    return { page, pages, posts: list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) };
+  };
 
   // Message Contact Box (Email + Instagram)
   const [contactEmail, setContactEmail] = useState('');
@@ -435,6 +444,9 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
       0
     );
   }, [writtenArticles]);
+
+  const writtenPage = pageOf(writtenArticles);
+  const savedPage = pageOf(savedArticles);
 
   // XP formula: 1 follow = 5 XP, 1 view = 1 XP, 1 like = 2 XP, 1 article = 25 XP
   const followXP = followersCount * 5;
@@ -1273,7 +1285,10 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
             )}
           </div>
 
-          <div className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 shadow-lg min-h-[320px]">
+          <div
+            id="articles"
+            className="bg-zinc-950 border border-zinc-900 rounded-xl p-5 shadow-lg min-h-[320px] scroll-mt-28"
+          >
             {activeTab === 'articles' && (
               <div>
                 <h2 className="text-sm font-extrabold uppercase text-[#b5ff42] tracking-wider mb-4">
@@ -1285,7 +1300,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                   <p className="text-sm text-zinc-500">No published articles yet.</p>
                 ) : (
                   <div className="space-y-3">
-                    {writtenArticles.map((art) => (
+                    {writtenPage.posts.map((art) => (
                       <Link
                         key={art.id}
                         href={art.slug ? `/posts/${art.slug}` : `/posts/${art.id}`}
@@ -1312,6 +1327,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                         </div>
                       </Link>
                     ))}
+                    <Pagination page={writtenPage.page} pages={writtenPage.pages} target="articles" />
                   </div>
                 )}
               </div>
@@ -1337,7 +1353,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                   <p className="text-sm text-zinc-500">No saved articles yet.</p>
                 ) : (
                   <div className="space-y-3">
-                    {savedArticles.map((art) => (
+                    {savedPage.posts.map((art) => (
                       <div
                         key={art.id}
                         className="flex justify-between items-center bg-zinc-900 p-3 rounded-lg border border-zinc-800"
@@ -1361,6 +1377,7 @@ function UserProfile({ targetSlug, isOwner }: { targetSlug: string; isOwner: boo
                         </button>
                       </div>
                     ))}
+                    <Pagination page={savedPage.page} pages={savedPage.pages} target="articles" />
                   </div>
                 )}
               </div>

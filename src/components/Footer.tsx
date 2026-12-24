@@ -4,6 +4,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { NEWSLETTER_TOPICS } from '@/lib/newsletter-topics';
+import CookieSettingsButton from '@/components/CookieSettingsButton';
 import { SOCIAL_LINKS } from '@/lib/site';
 
 export default function Footer() {
@@ -337,7 +338,11 @@ export default function Footer() {
                   )}
 
                   <p className="text-[10px] text-zinc-500">
-                    No spam. Only your selected topics—update anytime.
+                    No spam. Only your selected topics—update anytime. See our{' '}
+                    <a href="/privacy-policy" className="underline hover:text-[#b5ff42]">
+                      Privacy Policy
+                    </a>
+                    .
                   </p>
                 </form>
               )}
@@ -429,8 +434,11 @@ export default function Footer() {
                 </li>
                 <li>
                   <a href="/cookies" className="hover:text-[#b5ff42] transition">
-                    Cookie Settings
+                    Cookie Policy
                   </a>
+                </li>
+                <li>
+                  <CookieSettingsButton className="cursor-pointer text-left hover:text-[#b5ff42] transition" />
                 </li>
               </ul>
             </div>

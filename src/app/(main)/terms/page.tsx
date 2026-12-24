@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function TermsOfServicePage() {
   return (
-    <main className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 space-y-12 leading-relaxed">
+    <div className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 space-y-12 leading-relaxed">
       
       {/* Header Section */}
       <header className="space-y-4">
@@ -19,7 +19,7 @@ export default function TermsOfServicePage() {
           Terms of Service
         </h1>
         <p className="text-lg text-zinc-400 pt-2">
-          Last Updated: October 26, 2023
+          Last Updated: December 24, 2026
         </p>
       </header>
 
@@ -66,23 +66,14 @@ export default function TermsOfServicePage() {
             2. Intellectual Property Rights
           </h2>
           <p>
-            Unless otherwise indicated, the Service is our proprietary property and all 
-            source code, databases, functionality, software, website designs, audio, 
-            video, text, photographs, and graphics on the Site (collectively, the &quot;Content&quot;) 
-            and the trademarks, service marks, and logos contained therein (the &quot;Marks&quot;) 
-            are owned or controlled by us or licensed to us, and are protected by copyright 
-            and trademark laws and various other intellectual property rights and unfair 
-            competition laws of the United States, foreign jurisdictions, and international 
-            conventions.
+            The website, its design, the Comicspell name and logos, and our own texts and 
+            pictures belong to us or are used with permission. Writers and commenters keep 
+            the rights to what they create. Comic, film, series and anime characters, titles 
+            and artwork belong to their respective owners. Comicspell is not connected to them.
           </p>
           <p>
-            The Content and the Marks are provided on the Site &quot;AS IS&quot; for your information 
-            and personal use only. Except as expressly provided in these Terms of Service, 
-            no part of the Service and no Content or Marks may be copied, reproduced, 
-            aggregated, republished, uploaded, posted, publicly displayed, encoded, 
-            translated, transmitted, distributed, sold, licensed, or otherwise exploited 
-            for any commercial purpose whatsoever, without our express prior written 
-            permission.
+            You may read, link to and share our pages for personal use. Please ask us before 
+            you copy or republish our texts, pictures or logos in any other way.
           </p>
         </div>
 
@@ -91,21 +82,16 @@ export default function TermsOfServicePage() {
             3. User Contributions
           </h2>
           <p>
-            The Service may invite you to chat, contribute to, or participate in blogs, 
-            message boards, online forums, and other functionality, and may provide you 
-            with the opportunity to create, submit, post, display, transmit, perform, 
-            publish, distribute, or broadcast content and materials to us or on the Service, 
-            including but not limited to text, writings, video, audio, photographs, graphics, 
-            comments, suggestions, or personal information or other material (collectively, 
-            &quot;Contributions&quot;). Contributions may be viewable by other users of the Service and 
-            through third-party websites.
+            You can submit articles, comments, reactions, profile details and pictures 
+            (&quot;Contributions&quot;). They stay yours. Published articles, comments and profiles 
+            can be seen by everyone. Only submit what you created yourself or are allowed to use.
           </p>
           <p>
-            By posting any Contributions, you grant us an unrestricted, irrevocable, 
-            perpetual, non-exclusive, transferable, royalty-free, fully-paid, worldwide 
-            right, and license to use, copy, reproduce, modify, adapt, publish, translate, 
-            create derivative works from, distribute, perform, and display such 
-            Contributions for any purpose, commercial, advertising, or otherwise.
+            By submitting Contributions, you allow us to store, edit for format and length, 
+            publish and share them on Comicspell and its social media pages and newsletter, 
+            free of charge and worldwide. We do not sell them. You can ask us to delete your 
+            Contributions at any time, and this permission then ends. We may refuse or remove 
+            Contributions that break these Terms or the law.
           </p>
         </div>
 
@@ -114,17 +100,11 @@ export default function TermsOfServicePage() {
             4. Limitation of Liability
           </h2>
           <p>
-            In no event shall Comicspell, nor its directors, employees, partners, agents, 
-            suppliers, or affiliates, be liable for any indirect, incidental, special, 
-            consequential, or punitive damages, including without limitation, loss of profits, 
-            data, use, goodwill, or other intangible losses, resulting from (i) your access 
-            to or use of or inability to access or use the Service; (ii) any conduct or 
-            content of any third party on the Service; (iii) any content obtained from the 
-            Service; and (iv) unauthorized access, use, or alteration of your transmissions 
-            or content, whether based on warranty, contract, tort (including negligence) or 
-            any other legal theory, whether or not we have been informed of the possibility 
-            of such damage, and even if a remedy set forth herein is found to have failed of 
-            its essential purpose.
+            Comicspell is a free, non-commercial website. We provide it as it is and cannot 
+            promise that it is always available or free of mistakes. As far as the law allows, 
+            we are not liable for damage that results from using it. This does not limit 
+            liability that the law does not allow us to limit, such as for intent, gross 
+            negligence or injury, or your rights as a consumer.
           </p>
         </div>
 
@@ -151,13 +131,13 @@ export default function TermsOfServicePage() {
           </h2>
           <p>
             If you have any questions about these Terms, please contact us at{' '}
-            <a href="mailto:comicspell97inbox@gmail.com" className="text-[#b5ff42] hover:underline">
-              comicspell97inbox@gmail.com
+            <a href="mailto:contact@comicspell.com" className="text-[#b5ff42] hover:underline">
+              contact@comicspell.com
             </a>.
           </p>
         </div>
       </section>
 
-    </main>
+    </div>
   );
 }

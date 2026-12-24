@@ -46,9 +46,9 @@ export default function GuidelinesAndRulesPage() {
             to readers.
           </li>
           <li>
-            <strong className="text-white">Monetization &amp; Policy Safety:</strong> Keep content
+            <strong className="text-white">Original &amp; Safe Content:</strong> Keep content
             original, helpful, and free of scraped material, excessive clickbait, or
-            harmful/unlawful material so the site stays eligible for ad monetization.
+            harmful/unlawful material.
           </li>
         </ol>
 
