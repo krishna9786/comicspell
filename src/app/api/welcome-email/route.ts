@@ -1,17 +1,18 @@
 // src/app/api/welcome-email/route.ts
 import { NextResponse } from 'next/server';
 import { clerkClient, currentUser } from '@clerk/nextjs/server';
+import { isNewMember } from '@/lib/new-member';
 import { TEAM_EMAIL_FROM } from '@/lib/site';
 import { welcomeEmail } from '@/lib/welcome-email';
 
-// Sends the signed-in user their welcome email, unless they already had it.
+// Sends the signed-in user their welcome email if they just joined and haven't had it.
 export async function POST() {
   try {
     const user = await currentUser();
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
-    if (user.publicMetadata.welcomeEmailSentAt) {
+    if (!isNewMember(user.createdAt) || user.publicMetadata.welcomeEmailSentAt) {
       return NextResponse.json({ sent: false });
     }
 
