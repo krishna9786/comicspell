@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@clerk/nextjs';
 import React from 'react';
+import { ARTICLE_HTML_STYLES } from '@/lib/article-styles';
 import { COOKIES_ALLOWED } from '@/lib/cookie-consent';
 import CommentSection from '@/components/comments/CommentSection';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
@@ -93,7 +94,7 @@ function renderArticleBody(rawContent: string) {
   if (/<[a-z][\s\S]*>/i.test(rawContent)) {
     return (
       <div
-        className="space-y-4 [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-white [&_h2]:pt-4 [&_strong]:text-white [&_b]:text-white [&_a]:text-orange-400 [&_a]:underline [&_blockquote]:border-l-4 [&_blockquote]:border-[#b5ff42] [&_blockquote]:pl-4 [&_blockquote]:italic [&_img]:rounded-xl [&_img]:max-w-full [&_[data-collage]]:grid [&_[data-collage]]:grid-cols-2 [&_[data-collage]]:gap-3"
+        className={`space-y-4 ${ARTICLE_HTML_STYLES}`}
         dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(rawContent) }}
       />
     );
@@ -413,10 +414,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
         year: 'numeric',
       })
     : '';
-  const imageCreditDisplay = (post?.image_credit || 'Studios / Editorial').replace(
-    /^image credit:\s*/i,
-    ''
-  );
+  const imageCreditDisplay = (post?.image_credit ?? '').replace(/^image credit:\s*/i, '').trim();
 
   if (!isLoadingPost && !post) {
     return (
@@ -519,9 +517,11 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
                 style={{ backgroundImage: `url('${heroImage}')` }}
               ></div>
             )}
-            <div className="absolute bottom-3 right-4 bg-black/60 backdrop-blur-md px-3 py-1 rounded-md text-xs text-zinc-300 border border-zinc-700/50">
-              Image Credit: {imageCreditDisplay}
-            </div>
+            {imageCreditDisplay && (
+              <div className="absolute bottom-3 right-4 bg-black/60 backdrop-blur-md px-3 py-1 rounded-md text-xs text-zinc-300 border border-zinc-700/50">
+                Image Credit: {imageCreditDisplay}
+              </div>
+            )}
           </div>
         </div>
 

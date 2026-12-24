@@ -1,11 +1,11 @@
 // src/app/api/posts/route.ts
 import { NextResponse } from 'next/server';
-import { auth } from '@clerk/nextjs/server';
+import { currentUser } from '@clerk/nextjs/server';
 import type { NextRequest } from 'next/server';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
 import { PAGE_SIZE, readPage } from '@/lib/paging';
-import { getWriterPages } from '@/lib/profiles';
+import { getWriterPages, getWriterProfile } from '@/lib/profiles';
 import { toSlug } from '@/lib/slug';
 
 const LIST_COLUMNS = `id, slug, title, short_description, author, category, image_url,
@@ -127,8 +127,8 @@ const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
 // POST: create a post. Only the admin can publish; everyone else's goes to review.
 export async function POST(req: NextRequest) {
   try {
-    const { userId } = await auth();
-    if (!userId) {
+    const user = await currentUser();
+    if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
@@ -137,9 +137,17 @@ export async function POST(req: NextRequest) {
     const content = text(body.content);
     const slug = toSlug(text(body.slug) || title) || `post-${Date.now()}`;
 
+    const category = text(body.category);
+
     if (!title || !content) {
       return NextResponse.json({ error: 'Title and article text are required' }, { status: 400 });
     }
+    if (!category) {
+      return NextResponse.json({ error: 'Please choose a content category' }, { status: 400 });
+    }
+
+    // Always the name on the writer's own profile, never one sent with the article.
+    const { name: byline } = await getWriterProfile(user);
 
     const publish = text(body.status).toLowerCase() === 'published' && Boolean(await getAdmin());
 
@@ -152,13 +160,13 @@ export async function POST(req: NextRequest) {
                CASE WHEN $11::boolean THEN CURRENT_DATE END)
        RETURNING id, slug, status`,
       [
-        userId,
+        user.id,
         title,
         slug,
         text(body.short_description),
         content,
-        text(body.author) || 'Writer',
-        text(body.category) || 'Marvel',
+        byline,
+        category,
         text(body.image_url),
         text(body.image_credit),
         publish ? 'published' : 'draft',

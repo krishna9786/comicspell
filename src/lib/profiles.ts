@@ -4,6 +4,7 @@ import { clerkClient, type User } from '@clerk/nextjs/server';
 import { getAdminIds, isAdmin } from '@/lib/admin';
 import { toSlug } from '@/lib/slug';
 import { sql } from '@/lib/sql';
+import type { WriterProfile } from '@/lib/types';
 
 let tablesReady: Promise<void> | undefined;
 
@@ -148,6 +149,22 @@ export async function getOwnProfileSlug(userId: string, user: User | null) {
   const writer = writers.find((w) => w.clerk_id === userId);
   const byline = writer && nameSlug(writer.byline ?? '') ? writer.byline : accountName(user);
   return pageOf({ clerk_id: userId, byline, saved_slug: null }, writers);
+}
+
+/** The signed-in user as their profile page shows them, which is also their byline. */
+export async function getWriterProfile(user: User): Promise<WriterProfile> {
+  await ensureProfileTables();
+  const slug = await getOwnProfileSlug(user.id, user);
+  const [saved] = await sql`
+    SELECT display_name, avatar_url, fandom FROM author_profiles
+    WHERE slug = ${slug} AND clerk_id = ${user.id}
+  `;
+  return {
+    slug,
+    name: saved?.display_name || accountName(user) || 'Writer',
+    picture: saved?.avatar_url || user.imageUrl || null,
+    fandom: saved?.fandom || null,
+  };
 }
 
 /** The profile page of every account with a published article. */

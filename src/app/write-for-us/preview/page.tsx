@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useMemo, useSyncExternalStore } from 'react';
-import { getEmbedVideoUrl } from '@/components/WriteForUsClient';
+import { ARTICLE_HTML_STYLES } from '@/lib/article-styles';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
+import { getEmbedVideoUrl } from '@/lib/video';
 
 interface PreviewData {
   title: string;
@@ -122,7 +123,7 @@ export default function ArticlePreviewPage() {
         )}
 
         <div
-          className="space-y-4 text-base leading-relaxed [&_h2]:text-2xl [&_h2]:font-extrabold [&_h2]:text-white [&_h2]:pt-4 [&_h2]:pb-1 [&_p]:mb-3 [&_b]:font-bold [&_b]:text-white [&_strong]:font-bold [&_strong]:text-white [&_i]:italic [&_em]:italic [&_u]:underline [&_a]:text-orange-400 [&_a]:underline"
+          className={`space-y-4 text-base leading-relaxed ${ARTICLE_HTML_STYLES}`}
           dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(formattedHtml) }}
         />
 

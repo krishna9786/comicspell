@@ -1,12 +1,27 @@
-// src/components/WriteForUsSubmitWrapper.tsx
 'use client';
 
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import WriteForUsClient, { type SubmitResult } from '@/components/WriteForUsClient';
+import type { WriterProfile } from '@/lib/types';
 
-export default function WriteForUsSubmitWrapper({ authorName }: { authorName: string }) {
+export default function WriteForUsSubmitWrapper({
+  writer,
+  canPublish,
+}: {
+  writer: WriterProfile;
+  canPublish: boolean;
+}) {
   const router = useRouter();
+
+  // The profile opens in its own tab, so pick up changes when the writer comes back.
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') router.refresh();
+    };
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => document.removeEventListener('visibilitychange', refreshWhenVisible);
+  }, [router]);
 
   const handleSubmitAction = async (formData: FormData): Promise<SubmitResult> => {
     const status = String(formData.get('status') || 'draft');
@@ -21,7 +36,6 @@ export default function WriteForUsSubmitWrapper({ authorName }: { authorName: st
         category: formData.get('category'),
         image_url: formData.get('image_url'),
         image_credit: formData.get('image_credit'),
-        author: authorName,
         status,
       }),
     });
@@ -36,8 +50,14 @@ export default function WriteForUsSubmitWrapper({ authorName }: { authorName: st
       router.push(`/posts/${data.post.slug}`);
       return {};
     }
-    return { submitted: true };
+    return { submitted: status === 'published' ? 'review' : 'draft' };
   };
 
-  return <WriteForUsClient onSubmitAction={handleSubmitAction} />;
+  return (
+    <WriteForUsClient
+      writer={writer}
+      canPublish={canPublish}
+      onSubmitAction={handleSubmitAction}
+    />
+  );
 }

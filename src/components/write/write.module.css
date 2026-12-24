@@ -1,0 +1,174 @@
+/* --accent is set on the page from the picked category; registering it lets it fade. */
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #b5ff42;
+}
+
+.page {
+  transition: --accent 600ms ease;
+}
+
+.comic {
+  font-family: var(--font-comic), Impact, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+/* Hero */
+
+.rays {
+  position: absolute;
+  left: 72%;
+  top: 50%;
+  width: 1600px;
+  height: 1600px;
+  margin: -800px 0 0 -800px;
+  background: repeating-conic-gradient(var(--accent) 0deg 5deg, transparent 5deg 15deg);
+  mask-image: radial-gradient(circle, #000 0%, transparent 62%);
+  opacity: 0.2;
+  animation: spin 90s linear infinite;
+}
+
+.dots {
+  position: absolute;
+  inset: -16px;
+  background-image: radial-gradient(var(--accent) 24%, transparent 26%);
+  background-size: 16px 16px;
+  mask-image: linear-gradient(115deg, transparent 40%, #000 100%);
+  opacity: 0.28;
+  animation: drift 6s linear infinite;
+}
+
+.titleLine {
+  display: block;
+  animation: slam 520ms cubic-bezier(0.2, 1.5, 0.4, 1) backwards;
+}
+
+.titleLine:nth-child(2) {
+  animation-delay: 140ms;
+}
+
+.outlined {
+  color: var(--accent);
+  text-shadow: 4px 4px 0 #000;
+}
+
+.bubble {
+  position: relative;
+  background: #fffdf4;
+  color: #111;
+  border: 3px solid #000;
+  border-radius: 26px;
+  box-shadow: 6px 6px 0 var(--accent);
+  animation: pop 420ms cubic-bezier(0.2, 1.6, 0.4, 1) backwards;
+}
+
+/* The tail, pointing down at the writer's card. */
+.bubble::before,
+.bubble::after {
+  content: '';
+  position: absolute;
+  left: 44px;
+  border-style: solid;
+  border-color: transparent;
+}
+
+.bubble::before {
+  bottom: -27px;
+  border-width: 26px 26px 0 0;
+  border-top-color: #000;
+}
+
+.bubble::after {
+  bottom: -18px;
+  left: 47px;
+  border-width: 19px 19px 0 0;
+  border-top-color: #fffdf4;
+}
+
+.word {
+  display: inline-block;
+  white-space: pre;
+  animation: wordIn 280ms ease-out backwards;
+  animation-delay: calc(160ms + var(--i) * 45ms);
+}
+
+.sticker {
+  position: absolute;
+  animation: float 5s ease-in-out infinite;
+}
+
+/* Category drop-down and small feedback */
+
+.menu {
+  animation: unfold 180ms ease-out;
+}
+
+.option {
+  animation: optionIn 240ms ease-out backwards;
+  animation-delay: calc(var(--i) * 35ms);
+}
+
+.tick {
+  animation: pop 320ms cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+
+.burst {
+  background: var(--accent);
+  clip-path: polygon(
+    50% 0%, 60% 18%, 78% 6%, 78% 27%, 99% 27%, 86% 45%, 100% 60%, 81% 65%, 85% 87%, 65% 79%,
+    52% 100%, 41% 80%, 20% 91%, 22% 69%, 0% 66%, 14% 49%, 1% 31%, 22% 29%, 20% 8%, 39% 19%
+  );
+  animation: slam 620ms cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes drift {
+  to { transform: translate(16px, 16px); }
+}
+
+@keyframes slam {
+  from { opacity: 0; transform: scale(1.7) rotate(-5deg); }
+}
+
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.7); }
+}
+
+@keyframes wordIn {
+  from { opacity: 0; transform: translateY(8px); }
+}
+
+@keyframes float {
+  50% { transform: translateY(-10px) rotate(8deg); }
+}
+
+@keyframes unfold {
+  from { opacity: 0; transform: translateY(-10px); }
+}
+
+@keyframes optionIn {
+  from { opacity: 0; transform: translateX(-10px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page {
+    transition: none;
+  }
+
+  .rays,
+  .dots,
+  .titleLine,
+  .bubble,
+  .word,
+  .sticker,
+  .menu,
+  .option,
+  .tick,
+  .burst {
+    animation: none;
+  }
+}
