@@ -256,7 +256,8 @@ async function Editor({ postId }: { postId?: string }) {
   let post: Post | null = null;
   if (postId) {
     const res = await query(
-      'SELECT id, title, content, category, image_url, image_credit FROM posts WHERE id = $1',
+      `SELECT id, title, short_description, content, category, image_url, image_credit
+       FROM posts WHERE id = $1`,
       [postId]
     );
     post = res.rows[0] ?? null;

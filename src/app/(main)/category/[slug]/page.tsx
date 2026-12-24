@@ -112,7 +112,7 @@ function ArticleList({ slug, title }: { slug: string; title: string }) {
                       {article.title}
                     </h3>
                   </Link>
-                  <p className="text-zinc-400 text-sm leading-relaxed mb-6">
+                  <p className="text-zinc-400 text-sm leading-relaxed mb-6 line-clamp-5">
                     {article.short_description}
                   </p>
                 </div>
