@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
+import ContinueIssueButton from '@/components/admin/ContinueIssueButton';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
 import type { Post } from '@/lib/types';
@@ -12,6 +13,11 @@ import { savePost, updateStatus } from './actions';
 
 // The editor is large, so only the Write tab loads it.
 const WriteForUsClient = dynamic(() => import('@/components/WriteForUsClient'));
+
+const NewsletterComposer = dynamic(() => import('@/components/admin/NewsletterComposer'));
+
+// Sending an issue to the whole list takes a while.
+export const maxDuration = 60;
 
 const PAGE_SIZE = 50;
 
@@ -35,7 +41,8 @@ export default async function AdminDashboard({
   if (!admin) redirect('/');
 
   const { tab, editId, page: pageParam } = await searchParams;
-  const activeTab = tab === 'write' || (tab && tab in FILTERS) ? tab : 'pending';
+  const activeTab =
+    tab === 'write' || tab === 'newsletter' || (tab && tab in FILTERS) ? tab : 'pending';
   const page = Math.max(1, parseInt(pageParam ?? '', 10) || 1);
   const isEditing = activeTab === 'write' && /^\d+$/.test(editId ?? '');
 
@@ -85,6 +92,16 @@ export default async function AdminDashboard({
             >
               <span>📚</span> All Posts
             </Link>
+            <Link
+              href="?tab=newsletter"
+              className={`flex items-center gap-2.5 px-3 py-2 rounded-lg transition ${
+                activeTab === 'newsletter'
+                  ? 'bg-[#b5ff42]/10 text-[#b5ff42] border border-[#b5ff42]/20 font-semibold'
+                  : 'hover:bg-zinc-900 hover:text-white'
+              }`}
+            >
+              <span>✉️</span> Newsletter
+            </Link>
           </nav>
         </div>
 
@@ -121,6 +138,13 @@ export default async function AdminDashboard({
                 <Editor postId={isEditing ? editId : undefined} />
               </Suspense>
             </div>
+          </div>
+        ) : activeTab === 'newsletter' ? (
+          <div className="max-w-3xl mx-auto w-full space-y-6">
+            <h1 className="text-2xl font-bold">Newsletter</h1>
+            <Suspense fallback={<Loading />}>
+              <Newsletter />
+            </Suspense>
           </div>
         ) : (
           <div className="max-w-5xl mx-auto w-full space-y-6">
@@ -239,6 +263,52 @@ async function Editor({ postId }: { postId?: string }) {
     if (!post) return <p className="text-sm text-zinc-400">This article no longer exists.</p>;
   }
   return <WriteForUsClient initialPost={post} onSubmitAction={savePost} />;
+}
+
+async function Newsletter() {
+  const [subscribers, articles, issues] = await Promise.all([
+    query('SELECT COUNT(*)::int AS total FROM newsletter_subscribers'),
+    query(
+      `SELECT id, title, category FROM posts WHERE LOWER(status) = 'published'
+       ORDER BY published_on DESC NULLS LAST, id DESC LIMIT 30`
+    ),
+    query(
+      `SELECT i.id, i.subject, i.topics, i.created_at, i.sent_count,
+              (SELECT COUNT(*)::int FROM newsletter_deliveries d
+               WHERE d.issue_id = i.id AND d.sent_at IS NULL) AS left
+       FROM newsletter_issues i ORDER BY i.id DESC LIMIT 20`
+    ),
+  ]);
+
+  return (
+    <>
+      <p className="text-xs text-zinc-400 font-mono">
+        {subscribers.rows[0].total} subscribers on the list
+      </p>
+      <NewsletterComposer articles={articles.rows} />
+
+      {issues.rows.length > 0 && (
+        <section className="space-y-3 pt-6 border-t border-zinc-800">
+          <h2 className="text-lg font-bold">Sent issues</h2>
+          {issues.rows.map((issue) => (
+            <div
+              key={issue.id}
+              className="p-4 bg-[#141414] border border-zinc-800 rounded-xl flex items-center justify-between gap-4"
+            >
+              <div className="space-y-1">
+                <h3 className="font-semibold text-white">{issue.subject}</h3>
+                <p className="text-xs text-zinc-400 font-mono">
+                  {issue.created_at.toISOString().slice(0, 10)} | {issue.topics.join(', ')} | Sent to{' '}
+                  {issue.sent_count}
+                </p>
+              </div>
+              {issue.left > 0 && <ContinueIssueButton issueId={issue.id} left={issue.left} />}
+            </div>
+          ))}
+        </section>
+      )}
+    </>
+  );
 }
 
 async function TotalPosts() {

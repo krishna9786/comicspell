@@ -3,15 +3,8 @@
 
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
+import { NEWSLETTER_TOPICS } from '@/lib/newsletter-topics';
 import { SOCIAL_LINKS } from '@/lib/site';
-
-const NEWSLETTER_TOPICS = [
-  'Marvel',
-  'DC Comics',
-  'Anime',
-  'Movies/Series',
-  'K-Drama',
-];
 
 export default function Footer() {
   const [emailInput, setEmailInput] = useState('');
