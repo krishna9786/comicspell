@@ -39,7 +39,7 @@ export const JOBS: Job[] = [
     location: 'Remote',
     summary: 'Covering MCU lore, comic deep-dives, and breaking news.',
     about:
-      'You will lead our Marvel coverage, from the films and series to the comics behind them. Your work helps new viewers catch up and gives long-time readers something fresh to think about.',
+      'You will write about Marvel, from the films and series to the comics behind them. Your work helps new viewers catch up and gives long-time readers something fresh to think about.',
     responsibilities: [
       'Write news, explainers and deep dives on Marvel films, series and comics.',
       'Follow announcements and trailers, and publish accurate stories quickly.',
@@ -58,7 +58,7 @@ export const JOBS: Job[] = [
     location: 'Remote',
     summary: 'Analyzing Elseworlds, DCEU, and classic comic storylines.',
     about:
-      'You will own our DC coverage across comics, film, television and animation. We are looking for someone who can explain a complicated continuity without losing the reader.',
+      'You will write about DC across comics, film, television and animation. We are looking for someone who can explain a complicated continuity without losing the reader.',
     responsibilities: [
       'Write analysis, reviews and news on DC comics, films and series.',
       'Break down Elseworlds stories and classic storylines for new readers.',
@@ -101,7 +101,7 @@ export const JOBS: Job[] = [
     about:
       'You will shape our K-drama section with reviews and analysis that go beyond a recap, for both devoted fans and people choosing their first series.',
     responsibilities: [
-      'Review new series and write weekly coverage of the biggest releases.',
+      'Review new series and follow the biggest releases as they air.',
       'Write deep dives on characters, themes and storytelling.',
       'Spot trends in casting, streaming and the wider industry.',
       'Work with editors to revise drafts before they are published.',
@@ -200,7 +200,7 @@ export const JOBS: Job[] = [
     responsibilities: [
       'Manage our hosting, databases, storage and DNS.',
       'Build and maintain CI/CD pipelines.',
-      'Set up monitoring, alerts and backups.',
+      'Improve monitoring, alerts and backups.',
       'Review access and security settings, and fix weaknesses.',
       'Track infrastructure costs and reduce waste.',
     ],
@@ -301,18 +301,17 @@ export const JOBS: Job[] = [
     location: 'Remote',
     summary: '3-month program for aspiring writers to get published.',
     about:
-      'This is a 3-month program with a stipend for aspiring writers. You will work with our editors, learn how stories are pitched and edited, and publish under your own name.',
+      'This is a 3-month program with a stipend for aspiring writers. You will learn how stories are pitched, written and edited, and get your work published on Comicspell.',
     responsibilities: [
       'Write short news stories, lists and reviews.',
       'Research topics and check facts for other writers.',
       'Pitch your own ideas in the areas you know best.',
-      'Use feedback from editors to improve each draft.',
+      'Use feedback to improve each draft.',
     ],
     requirements: [
       'Clear written English and a wish to improve.',
       'Real interest in comics, anime, film, series or K-dramas.',
       'Able to commit to the full 3 months.',
-      'No professional experience needed.',
     ],
     niceToHave: ['A blog, fan page or other writing you can share.'],
   },
