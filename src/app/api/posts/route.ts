@@ -4,6 +4,7 @@ import { auth } from '@clerk/nextjs/server';
 import type { NextRequest } from 'next/server';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
+import { PAGE_SIZE, readPage } from '@/lib/paging';
 import { getWriterPages } from '@/lib/profiles';
 import { toSlug } from '@/lib/slug';
 
@@ -37,7 +38,28 @@ const CATEGORY_ALIASES: Record<string, string[]> = {
   'movies-series': ['movies-series', 'movie-series'],
 };
 
-// GET: the latest posts, or ?slug=, ?category=, ?author=, and ?all=true for the admin
+// One page of published posts and how many there are in all.
+async function getPage(page: number, category: string | null) {
+  const categorySlug = category && toSlug(category);
+  const names = categorySlug ? (CATEGORY_ALIASES[categorySlug] ?? [categorySlug]) : null;
+  const where = `LOWER(status) = 'published'
+    AND ($1::text[] IS NULL OR ${slugOf('category')} = ANY($1))`;
+
+  const [posts, count] = await Promise.all([
+    query(
+      `SELECT ${LIST_COLUMNS}, clerk_id FROM posts
+       WHERE ${where}
+       ORDER BY id DESC
+       LIMIT $2 OFFSET $3`,
+      [names, PAGE_SIZE, (page - 1) * PAGE_SIZE]
+    ),
+    query(`SELECT COUNT(*)::int AS total FROM posts WHERE ${where}`, [names]),
+  ]);
+  return { posts: await withAuthorPages(posts.rows), total: count.rows[0].total as number };
+}
+
+// GET: the latest posts, or ?slug=, ?category=, ?author=, and ?all=true for the admin.
+// With ?page=, one page of all posts or of a category, as { posts, total }.
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
@@ -60,6 +82,8 @@ export async function GET(request: NextRequest) {
          LIMIT 1`,
         [slug]
       );
+    } else if (searchParams.has('page')) {
+      return NextResponse.json(await getPage(readPage(searchParams.get('page')), category));
     } else if (category) {
       const categorySlug = toSlug(category);
       result = await query(
