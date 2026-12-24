@@ -8,6 +8,10 @@ export default function CareersLayout({ children }: { children: React.ReactNode 
         <p className="mt-3 text-zinc-400">
           Help us tell the stories behind comics, anime, film and K-dramas. Every role is remote.
         </p>
+        <p className="mt-4 rounded-lg border border-zinc-700 bg-zinc-900 px-4 py-3 text-sm text-zinc-200">
+          Comicspell is a new project and earns no money yet, so all roles are unpaid. Volunteers
+          choose how much time they give and can stop at any time.
+        </p>
       </header>
       <div className="grid items-start gap-8 lg:grid-cols-[22rem_minmax(0,1fr)]">
         <JobList />

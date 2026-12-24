@@ -20,7 +20,7 @@ const WRITER_REQUIREMENTS = [
   'Clear, accurate written English and a voice readers enjoy.',
   'Writing samples you can share, whether published or your own.',
   'The habit of checking facts and crediting sources.',
-  'Able to work remotely and meet agreed deadlines.',
+  'Able to work remotely and keep to the dates you agree on.',
 ];
 
 const WRITER_EXTRAS = [
@@ -35,7 +35,7 @@ export const JOBS: Job[] = [
     slug: 'staff-writer-marvel',
     title: 'Staff Writer (Marvel Focus)',
     team: 'Editorial',
-    employment: 'Part-time',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Covering MCU lore, comic deep-dives, and breaking news.',
     about:
@@ -54,7 +54,7 @@ export const JOBS: Job[] = [
     slug: 'staff-writer-dc',
     title: 'Staff Writer (DC Focus)',
     team: 'Editorial',
-    employment: 'Part-time',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Analyzing Elseworlds, DCEU, and classic comic storylines.',
     about:
@@ -73,7 +73,7 @@ export const JOBS: Job[] = [
     slug: 'staff-writer-anime-manga',
     title: 'Staff Writer (Anime & Manga)',
     team: 'Editorial',
-    employment: 'Part-time',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Episode reviews, character analysis, and industry updates.',
     about:
@@ -95,7 +95,7 @@ export const JOBS: Job[] = [
     slug: 'staff-writer-k-drama',
     title: 'Staff Writer (K-Drama Focus)',
     team: 'Editorial',
-    employment: 'Part-time',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Deep-dive analyses, reviews, and trend pieces.',
     about:
@@ -114,7 +114,7 @@ export const JOBS: Job[] = [
     slug: 'staff-writer-movies-tv',
     title: 'Staff Writer (General Movies & TV)',
     team: 'Editorial',
-    employment: 'Part-time',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Covering sci-fi, fantasy, and blockbuster hits.',
     about:
@@ -136,7 +136,7 @@ export const JOBS: Job[] = [
     slug: 'senior-editor-comics',
     title: 'Senior Editor (Comics)',
     team: 'Editorial',
-    employment: 'Contract',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Reviewing pitches, polishing features, and maintaining standards.',
     about:
@@ -164,7 +164,7 @@ export const JOBS: Job[] = [
     slug: 'software-engineer',
     title: 'Software Engineer',
     team: 'Engineering',
-    employment: 'Full-time',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Build and scale our Next.js platform and its interactive features.',
     about:
@@ -192,7 +192,7 @@ export const JOBS: Job[] = [
     slug: 'cloud-infrastructure-engineer',
     title: 'Cloud Infrastructure Engineer',
     team: 'Engineering',
-    employment: 'Contract',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Manage AWS/Vercel hosting and CI/CD pipelines.',
     about:
@@ -220,7 +220,7 @@ export const JOBS: Job[] = [
     slug: 'social-media-strategist',
     title: 'Social Media Strategist',
     team: 'Creative & Social',
-    employment: 'Full-time',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Drive engagement across X, Instagram and TikTok with creative campaigns.',
     about:
@@ -248,7 +248,7 @@ export const JOBS: Job[] = [
     slug: 'visual-content-editor',
     title: 'Visual Content Editor (Photo Focus)',
     team: 'Creative & Social',
-    employment: 'Part-time',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Curate, edit, and create stunning imagery and graphics.',
     about:
@@ -272,7 +272,7 @@ export const JOBS: Job[] = [
     slug: 'video-editor',
     title: 'Video Editor',
     team: 'Creative & Social',
-    employment: 'Contract',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Edit long-form video essays and short-form social clips.',
     about:
@@ -297,11 +297,11 @@ export const JOBS: Job[] = [
     slug: 'content-writer-intern',
     title: 'Content Writer Intern',
     team: 'Internships',
-    employment: 'Internship, stipend',
+    employment: 'Internship, unpaid',
     location: 'Remote',
-    summary: '3-month program for aspiring writers to get published.',
+    summary: 'A program of up to 3 months for aspiring writers to get published.',
     about:
-      'This is a 3-month program with a stipend for aspiring writers. You will learn how stories are pitched, written and edited, and get your work published on Comicspell.',
+      'This is an unpaid program of up to 3 months, for people who are studying or exploring a career in writing. You will learn how stories are pitched, written and edited, and get your work published on Comicspell.',
     responsibilities: [
       'Write short news stories, lists and reviews.',
       'Research topics and check facts for other writers.',
@@ -309,9 +309,9 @@ export const JOBS: Job[] = [
       'Use feedback to improve each draft.',
     ],
     requirements: [
+      'Studying, or deciding whether writing is the right career for you.',
       'Clear written English and a wish to improve.',
       'Real interest in comics, anime, film, series or K-dramas.',
-      'Able to commit to the full 3 months.',
     ],
     niceToHave: ['A blog, fan page or other writing you can share.'],
   },
@@ -320,7 +320,7 @@ export const JOBS: Job[] = [
     slug: 'general-application',
     title: 'General Application',
     team: 'Any team',
-    employment: 'Flexible',
+    employment: 'Volunteer, unpaid',
     location: 'Remote',
     summary: 'Don’t see the right role? Tell us what you would like to do.',
     about:

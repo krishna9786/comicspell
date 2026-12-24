@@ -46,8 +46,8 @@ export default function JobDescription({ job }: { job: Job }) {
       <section>
         <h3 className="text-lg font-semibold text-white">How we work</h3>
         <p className="mt-3">
-          Comicspell is fully remote. We value output over hours at a desk, and everyone on the team
-          has a direct line to leadership.
+          Comicspell is fully remote, earns no money yet and cannot pay for this role. You choose how
+          much time you give, and you can stop at any time. Everyone has a direct line to leadership.
         </p>
       </section>
     </div>
