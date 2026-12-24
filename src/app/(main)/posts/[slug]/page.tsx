@@ -555,9 +555,8 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
             <CommentSection slug={slug} onCountChange={setCommentsCount} />
           </div>
 
-          <aside className="hidden lg:block ml-8 -mr-36 opacity-0 pointer-events-none">
+          <aside aria-hidden="true" className="hidden lg:block ml-8 -mr-36 opacity-0 pointer-events-none">
             <div className="sticky top-28 bg-zinc-950 border border-zinc-900 rounded-2xl p-4 min-h-[600px] flex flex-col items-center justify-center text-center text-zinc-600">
-              <span className="text-xs uppercase tracking-widest font-bold">Advertisement</span>
             </div>
           </aside>
         </div>

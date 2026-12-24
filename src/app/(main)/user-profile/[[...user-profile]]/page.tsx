@@ -66,7 +66,7 @@ const COC_LEVELS = [
     name: 'Master League',
     badge: '👑',
     minXP: 25000,
-    perk: 'Monetization booster (+20% earnings)',
+    perk: 'Master League profile badge',
     accent: 'text-purple-300 border-purple-500/50 bg-purple-950/30',
   },
   {
