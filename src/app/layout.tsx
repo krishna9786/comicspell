@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 import { ClerkProvider } from '@clerk/nextjs';
+import CookieBanner from '@/components/CookieBanner';
 import WelcomeEmail from '@/components/WelcomeEmail';
 import { SITE_DESCRIPTION, SITE_URL } from '@/lib/site';
 
@@ -31,6 +32,7 @@ export default function RootLayout({
           suppressHydrationWarning
         >
           {children}
+          <CookieBanner />
           <WelcomeEmail />
         </body>
       </html>

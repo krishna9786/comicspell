@@ -1,176 +1,216 @@
-// src/app/privacy-policy/page.tsx
 import type { Metadata } from 'next';
+import Link from 'next/link';
+import { ContactLink, LegalList, LegalPage, LegalSection, Term } from '@/components/LegalPage';
 
 export const metadata: Metadata = {
   title: 'Privacy Policy',
   description: 'What information Comicspell collects, and how it is used and protected.',
 };
 
-// This 'export default' is mandatory for Next.js App Router pages.
 export default function PrivacyPolicyPage() {
   return (
-    <main className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 space-y-12 leading-relaxed">
-      
-      {/* Header Section */}
-      <header className="space-y-4">
-        <span className="text-xs uppercase tracking-widest text-[#b5ff42] font-bold">
-          Legal
-        </span>
-        <h1 className="text-5xl md:text-6xl font-black text-white tracking-tight">
-          Privacy Policy
-        </h1>
-        <p className="text-lg text-zinc-400 pt-2">
-          Last Updated: October 26, 2023
-        </p>
-      </header>
-
-      <section className="space-y-6 text-zinc-400 border-t border-zinc-800 pt-12">
+    <LegalPage title="Privacy Policy" updated="December 24, 2026">
+      <div className="space-y-4">
         <p>
-          Welcome to Comicspell (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;). We are committed to protecting your 
-          personal information and your right to privacy. If you have any questions or 
-          concerns about this policy or our practices with regard to your personal 
-          information, please contact us at{' '}
-          <a href="mailto:comicspell97inbox@gmail.com" className="text-[#b5ff42] hover:underline">
-            comicspell97inbox@gmail.com
-          </a>.
+          This policy explains what personal data comicspell.com collects, why, who receives it and
+          what you can do about it. Comicspell (&quot;we&quot;) is a private hobby project that
+          earns no money, and is responsible for this data. For any question or request, write to <ContactLink />.
         </p>
         <p>
-          When you visit our website comicspell.com (the &quot;Site&quot;), and use our services, 
-          you trust us with your personal information. We take your privacy very seriously. 
-          In this privacy policy, we describe how we collect, use, and disclose information 
-          that we obtain about visitors to our Site and users of our services.
+          You can read the site without an account. We show no advertising, use no advertising
+          trackers and do not sell your data.
         </p>
-        <p className="font-semibold text-zinc-100">
-          Please read this privacy policy carefully. If you do not agree with any terms 
-          of this privacy policy, please do not access the Site or use our services.
+      </div>
+
+      <LegalSection title="1. When you visit the site">
+        <p>
+          Our hosting company, Vercel, receives your IP address, your browser type, the page you
+          asked for and the time. It needs these to deliver the page and to block attacks.
         </p>
-      </section>
+        <p>
+          Some pictures load from other companies: stock photos from Unsplash, and drawn avatars
+          from DiceBear for commenters without a picture. Your browser then sends those companies
+          your IP address. The avatar request also contains the commenter&apos;s public name. Articles
+          can contain pictures from other websites, which then receive your IP address too.
+        </p>
+      </LegalSection>
 
-      {/* Policy Content Sections */}
-      <section className="space-y-10">
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            1. Information We Collect Automatically
-          </h2>
-          <p>
-            When you visit, navigate, and interact with the Site, we may automatically 
-            collect certain information about your device and usage of the Site. This 
-            information does not reveal your specific identity (like your name or contact 
-            information) but may include device and usage information, such as your IP 
-            address, browser and device characteristics, operating system, language 
-            preferences, referring URLs, device name, country, location, information about 
-            how and when you use our Site, and other technical information.
-          </p>
-          <p>
-            This information is primarily needed to maintain the security and operation 
-            of our Site, and for our internal analytics and reporting purposes.
-          </p>
-        </div>
+      <LegalSection title="2. Counting article views">
+        <p>
+          If you accept it in the cookie banner, a cookie gives your browser a random number. We store
+          that number with the articles you open and the time, so each reader counts once per article.
+          It does not contain your name or email address. Without your consent, visits by guests are
+          not counted.
+        </p>
+        <p>
+          If you are signed in, we use your account number for the same count. The{' '}
+          <Link href="/cookies" className="text-[#b5ff42] hover:underline">
+            Cookie Policy
+          </Link>{' '}
+          lists every cookie and how to change your choice.
+        </p>
+      </LegalSection>
 
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            2. How We Use Your Information
-          </h2>
-          <p>
-            We use personal information collected via our Site for a variety of business 
-            purposes described below. We process your personal information for these 
-            purposes in reliance on our legitimate business interests, in order to enter 
-            into or perform a contract with you, with your consent, and/or for compliance 
-            with our legal obligations.
-          </p>
-          <ul className="list-disc list-inside pl-2 space-y-2 text-zinc-400">
-            <li>
-              <span className="text-zinc-100">To facilitate account creation and logon process.</span>
-            </li>
-            <li>
-              <span className="text-zinc-100">To send you marketing and promotional communications.</span>
-            </li>
-            <li>
-              <span className="text-zinc-100">To deliver targeted advertising to you.</span>
-            </li>
-            <li>
-              <span className="text-zinc-100">To request feedback and to contact you about your use of our Site.</span>
-            </li>
-            <li>
-              <span className="text-zinc-100">To protect our Site (e.g., for fraud monitoring and prevention).</span>
-            </li>
-            <li>
-              <span className="text-zinc-100">To enforce our terms, conditions, and policies.</span>
-            </li>
-          </ul>
-        </div>
+      <LegalSection title="3. When you have an account">
+        <LegalList>
+          <li>
+            <Term>Account:</Term> your name, email address, picture and sign-in details. Clerk runs
+            our sign-in and stores these. If you sign in with Google, Google sends your name, email
+            address and picture to Clerk. Clerk also records your sign-ins, with IP address and
+            device, to protect accounts.
+          </li>
+          <li>
+            <Term>Public profile:</Term> the name, bio, pictures, contact email and Instagram link you
+            add to your profile page, and who you follow. Everyone can see these.
+          </li>
+          <li>
+            <Term>Comments, reactions and articles:</Term> your comments and published articles appear
+            publicly with your name and picture. We also store your likes, saved articles and comment
+            reactions. Your saved articles are shown only to you.
+          </li>
+          <li>
+            <Term>Images you upload:</Term> these are stored with Vercel. Anyone who has an
+            image&apos;s address can open it.
+          </li>
+          <li>
+            <Term>Welcome email:</Term> we send one email when you join, and record that it was sent.
+          </li>
+        </LegalList>
+      </LegalSection>
 
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            3. Will Your Information Be Shared With Anyone?
-          </h2>
-          <p>
-            We only share information with your consent, to comply with laws, to provide you 
-            with services, to protect your rights, or to fulfill business obligations.
-          </p>
-          <p>
-            We may process or share data based on the following legal basis:
-          </p>
-          <ul className="list-disc list-inside pl-2 space-y-2 text-zinc-400">
-            <li>
-              <strong className="text-zinc-100">Consent:</strong> We may use your data if you have 
-              given us specific consent to use your personal information for a specific purpose.
-            </li>
-            <li>
-              <strong className="text-zinc-100">Legitimate Interests:</strong> We may process your 
-              data when it is reasonably necessary to achieve our legitimate business interests.
-            </li>
-            <li>
-              <strong className="text-zinc-100">Legal Obligations:</strong> We may disclose your 
-              data where we are legally required to do so in order to comply with applicable law, 
-              governmental requests, a judicial proceeding, court order, or legal process.
-            </li>
-          </ul>
-        </div>
+      <LegalSection title="4. Newsletter">
+        <p>
+          If you sign up, we store your email address and the topics you chose, and use them to send
+          you a welcome email and the newsletter. Our team also gets an email about each new
+          subscriber. You can stop at any time by writing to <ContactLink />. We then remove you
+          from the list.
+        </p>
+      </LegalSection>
 
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            4. Do We Use Cookies and Other Tracking Technologies?
-          </h2>
-          <p>
-            We may use cookies and similar tracking technologies (like web beacons and pixels) 
-            to access or store information. Specific information about how we use such 
-            technologies and how you can refuse certain cookies is set out in our Cookie Policy.
-          </p>
-        </div>
+      <LegalSection title="5. Job applications">
+        <p>
+          When you apply for a role, you send us your name, email address, resume and, if you add
+          them, your phone number, a link and a message. The website does not store these. It emails
+          them to our team&apos;s inbox, and we use them only to decide on your application. To stop
+          abuse, the site keeps your IP address in memory for a short time after you apply.
+        </p>
+      </LegalSection>
 
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            5. Updates to This Policy
-          </h2>
-          <p>
-            We may update this privacy policy from time to time. The updated version will be 
-            indicated by an updated &quot;Revised&quot; date and the updated version will be effective 
-            as soon as it is accessible. We encourage you to review this privacy policy 
-            frequently to be informed of how we are protecting your information.
-          </p>
-        </div>
+      <LegalSection title="6. When you contact us">
+        <p>
+          The contact form sends your name, email address and message through Web3Forms to our inbox.
+          We use them only to answer you.
+        </p>
+      </LegalSection>
 
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            6. Contact Us
-          </h2>
-          <p>
-            If you have questions or comments about this policy, you may email us at{' '}
-            <a href="mailto:comicspell97inbox@gmail.com" className="text-[#b5ff42] hover:underline">
-              comicspell97inbox@gmail.com
-            </a>{' '}
-            or by post at:
-          </p>
-          <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-xl text-sm text-zinc-300 max-w-lg">
-            <p>Comicspell Legal Department</p>
-            <p>[Insert Physical Address Line 1]</p>
-            <p>[Insert City, State, Zip Code]</p>
-            <p>[Insert Country]</p>
-          </div>
-        </div>
-      </section>
+      <LegalSection title="7. Why we are allowed to use your data">
+        <p>Under the EU General Data Protection Regulation (GDPR), we rely on:</p>
+        <LegalList>
+          <li>
+            <Term>Your consent</Term> (Art. 6(1)(a)) for the view-count cookie and the newsletter. You
+            can withdraw it at any time. That does not affect what happened before.
+          </li>
+          <li>
+            <Term>A contract with you, or steps before one</Term> (Art. 6(1)(b)) for your account,
+            your profile, what you publish and job applications.
+          </li>
+          <li>
+            <Term>Our legitimate interests</Term> (Art. 6(1)(f)) in running a safe and working site,
+            answering messages, welcoming new members and knowing how often articles are read by
+            members.
+          </li>
+        </LegalList>
+      </LegalSection>
 
-    </main>
+      <LegalSection title="8. Who receives your data">
+        <p>These companies process data for us:</p>
+        <LegalList>
+          <li>
+            <Term>Vercel</Term> hosts the website and uploaded images.
+          </li>
+          <li>
+            <Term>Neon</Term> hosts our database, in the United States.
+          </li>
+          <li>
+            <Term>Clerk</Term> runs accounts and sign-in.
+          </li>
+          <li>
+            <Term>Resend</Term> sends our emails, including job applications to our inbox.
+          </li>
+          <li>
+            <Term>Web3Forms</Term> delivers the contact form. It operates from India.
+          </li>
+          <li>
+            <Term>Cloudflare</Term> forwards emails sent to our address, and checks for bots at
+            sign-up.
+          </li>
+          <li>
+            <Term>Google</Term> provides our email inbox (Gmail), and sign-in with Google if you
+            choose it.
+          </li>
+        </LegalList>
+        <p>
+          Unsplash and DiceBear receive the data described in section 1. We also share data when the
+          law requires it.
+        </p>
+        <p>
+          Your data is therefore processed outside the European Union, mainly in the United States.
+          Clerk and Resend are certified under the EU-U.S. Data Privacy Framework. Write to us if you
+          want to know which safeguards apply to another company.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="9. How long we keep it">
+        <LegalList>
+          <li>
+            <Term>Account, profile and comments:</Term> until you ask us to delete them.
+          </li>
+          <li>
+            <Term>Newsletter:</Term> until you unsubscribe.
+          </li>
+          <li>
+            <Term>Article views:</Term> as long as the article is on the site. The cookie itself lasts
+            up to one year.
+          </li>
+          <li>
+            <Term>Job applications:</Term> in our inbox for up to six months after we decide, unless
+            you agree to longer.
+          </li>
+          <li>
+            <Term>Contact messages:</Term> in our inbox until your question is settled. Web3Forms
+            keeps its copy for up to three years by default.
+          </li>
+          <li>
+            <Term>Sent emails:</Term> Resend keeps a copy under its own retention rules.
+          </li>
+        </LegalList>
+        <p>We keep data longer only where the law requires it.</p>
+      </LegalSection>
+
+      <LegalSection title="10. Your rights">
+        <p>
+          You can ask us for a copy of your data, and ask us to correct it, delete it, limit its use
+          or hand it over in a common file format. You can object to uses based on our legitimate
+          interests. Write to <ContactLink /> and we will answer within one month.
+        </p>
+        <p>
+          You can also complain to a data protection authority, for example the one where you live.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="11. Children">
+        <p>
+          Comicspell is not meant for children under 13. If you think a child has given us personal
+          data, write to us and we will delete it.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="12. Changes">
+        <p>
+          We update this page when the site changes how it uses data. The date at the top shows the
+          latest version.
+        </p>
+      </LegalSection>
+    </LegalPage>
   );
 }

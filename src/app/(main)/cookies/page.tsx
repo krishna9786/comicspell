@@ -1,173 +1,127 @@
-// src/app/cookies/page.tsx
 import type { Metadata } from 'next';
+import CookieSettingsButton from '@/components/CookieSettingsButton';
+import { ContactLink, LegalList, LegalPage, LegalSection, Term } from '@/components/LegalPage';
 
 export const metadata: Metadata = {
   title: 'Cookie Policy',
-  description: 'How Comicspell uses cookies, and how you can control them.',
+  description: 'Every cookie Comicspell uses, and how you can control them.',
 };
 
-// This 'export default' is REQUIRED for Next.js App Router.
+const NEEDED = [
+  {
+    name: 'cs_consent',
+    from: 'Comicspell',
+    purpose: 'Remembers your choice in the cookie banner.',
+    lasts: '6 months',
+  },
+  {
+    name: '__client, __session, __client_uat and other names starting with __clerk or clerk_',
+    from: 'Clerk, our sign-in service',
+    purpose: 'Keep you signed in and protect your account.',
+    lasts: 'Up to 400 days',
+  },
+  {
+    name: '__cf_bm, _cfuvid',
+    from: 'Cloudflare, for Clerk',
+    purpose: 'Tell people from bots on the sign-in service.',
+    lasts: '30 minutes, or until you close the browser',
+  },
+];
+
+const OPTIONAL = [
+  {
+    name: 'cs_visitor',
+    from: 'Comicspell',
+    purpose: 'A random number, so each reader counts once per article.',
+    lasts: '1 year',
+  },
+];
+
+function CookieTable({ caption, rows }: { caption: string; rows: typeof NEEDED }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-zinc-800">
+      <table className="w-full min-w-[36rem] text-left text-sm">
+        <caption className="sr-only">{caption}</caption>
+        <thead className="bg-zinc-900 text-zinc-100">
+          <tr>
+            <th scope="col" className="p-4">Cookie</th>
+            <th scope="col" className="p-4">Set by</th>
+            <th scope="col" className="p-4">What it does</th>
+            <th scope="col" className="p-4">Lasts</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-zinc-800">
+          {rows.map((row) => (
+            <tr key={row.name} className="align-top">
+              <th scope="row" className="w-1/4 p-4 font-medium text-zinc-100">{row.name}</th>
+              <td className="p-4">{row.from}</td>
+              <td className="p-4">{row.purpose}</td>
+              <td className="p-4">{row.lasts}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function CookiesPolicyPage() {
   return (
-    <main className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 space-y-12 leading-relaxed">
-      
-      {/* Header Section */}
-      <header className="space-y-4">
-        <span className="text-xs uppercase tracking-widest text-[#b5ff42] font-bold">
-          Legal
-        </span>
-        <h1 className="text-5xl md:text-6xl font-black text-white tracking-tight">
-          Cookies Policy
-        </h1>
-        <p className="text-lg text-zinc-400 pt-2">
-          Last Updated: October 26, 2023
-        </p>
-      </header>
+    <LegalPage title="Cookie Policy" updated="December 24, 2026">
+      <p>
+        Cookies are small files a website saves in your browser. Comicspell uses one optional cookie
+        and a few that the site needs. There are no advertising cookies and no outside analytics
+        services.
+      </p>
 
-      <section className="space-y-6 text-zinc-400 border-t border-zinc-800 pt-12">
+      <LegalSection title="Your choice">
         <p>
-          This Cookies Policy explains how Comicspell (&quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) uses 
-          cookies and similar technologies to recognize you when you visit our website 
-          at comicspell.com (the &quot;Site&quot;). It explains what these technologies are and 
-          why we use them, as well as your rights to control our use of them.
+          You can accept or decline the optional cookie, and change your mind at any time. The site
+          works the same either way. If you decline, we delete the cookie.
         </p>
+        <CookieSettingsButton className="cursor-pointer rounded-lg border border-zinc-500 bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white transition hover:border-[#b5ff42] hover:text-[#b5ff42]" />
+      </LegalSection>
+
+      <LegalSection title="Optional cookie">
+        <p>Set only after you accept it in the cookie banner.</p>
+        <CookieTable caption="Optional cookie" rows={OPTIONAL} />
+      </LegalSection>
+
+      <LegalSection title="Cookies the site needs">
+        <p>These are always on, because signing in and security depend on them.</p>
+        <CookieTable caption="Cookies the site needs" rows={NEEDED} />
+      </LegalSection>
+
+      <LegalSection title="Other storage in your browser">
+        <LegalList>
+          <li>
+            <Term>Article preview:</Term> when a writer opens a preview, the draft is saved in their
+            browser until they clear it or preview another one.
+          </li>
+          <li>
+            <Term>Welcome email:</Term> a note in the open tab stops the site from asking for your
+            welcome email twice.
+          </li>
+          <li>
+            <Term>Sign-in:</Term> Clerk can keep technical sign-in details in your browser.
+          </li>
+        </LegalList>
+      </LegalSection>
+
+      <LegalSection title="Videos in article previews">
         <p>
-          In some cases, we may use cookies to collect personal information, or that 
-          becomes personal information if we combine it with other information.
+          If a writer adds a YouTube or Vimeo video and previews the article, the video loads from
+          that company, which can set its own cookies. Readers of published articles do not load these
+          players.
         </p>
-      </section>
+      </LegalSection>
 
-      {/* Content Sections */}
-      <section className="space-y-10">
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            What are cookies?
-          </h2>
-          <p>
-            Cookies are small data files that are placed on your computer or mobile 
-            device when you visit a website. Cookies are widely used by website owners 
-            in order to make their websites work, or to work more efficiently, as 
-            well as to provide reporting information.
-          </p>
-          <p>
-            Cookies set by the website owner (in this case, Comicspell) are called 
-            &quot;first-party cookies.&quot; Cookies set by parties other than the website owner 
-            are called &quot;third-party cookies.&quot; Third-party cookies enable third-party 
-            features or functionality to be provided on or through the website (e.g., 
-            like advertising, interactive content, and analytics).
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            Why do we use cookies?
-          </h2>
-          <p>
-            We use first- and third-party cookies for several reasons. Some cookies 
-            are required for technical reasons in order for our Site to operate, and 
-            we refer to these as &quot;essential&quot; or &quot;strictly necessary&quot; cookies. Other 
-            cookies also enable us to track and target the interests of our users to 
-            enhance the experience on our Online Properties. Third parties serve 
-            cookies through our Site for advertising, analytics, and other purposes. 
-            This is described in more detail below.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            Types of Cookies We Use
-          </h2>
-          <p>
-            The specific types of first- and third-party cookies served through our 
-            Site and the purposes they perform are described below (please note that 
-            the specific cookies served may vary depending on the specific Online 
-            Properties you visit):
-          </p>
-
-          <div className="bg-zinc-950 border border-zinc-800 p-6 rounded-xl space-y-4">
-            <h3 className="text-xl font-semibold text-white">
-              Essential Website Cookies
-            </h3>
-            <p className="text-sm text-zinc-400">
-              These cookies are strictly necessary to provide you with services 
-              available through our Site and to use some of its features, such as 
-              access to secure areas.
-            </p>
-            <ul className="list-disc list-inside pl-2 text-sm text-zinc-300 space-y-1">
-                <li><strong className='text-zinc-100'>Purpose:</strong> Authentication, security, load balancing.</li>
-                <li><strong className='text-zinc-100'>Who serves them:</strong> Comicspell, Auth0 (if applicable).</li>
-            </ul>
-          </div>
-
-          <div className="bg-zinc-950 border border-zinc-800 p-6 rounded-xl space-y-4">
-            <h3 className="text-xl font-semibold text-white">
-              Analytics and Performance Cookies
-            </h3>
-            <p className="text-sm text-zinc-400">
-              These cookies are used to collect information about traffic to our 
-              Site and how users use the Site. The information gathered does not 
-              identify any individual visitor. It includes the number of visitors 
-              to the Site, the websites that referred them to the Site, the pages 
-              they visited on the Site, what time of day they visited, whether they 
-              have visited before, and other similar information.
-            </p>
-            <ul className="list-disc list-inside pl-2 text-sm text-zinc-300 space-y-1">
-                <li><strong className='text-zinc-100'>Purpose:</strong> Improving site performance and user experience.</li>
-                <li><strong className='text-zinc-100'>Who serves them:</strong> Google Analytics.</li>
-            </ul>
-          </div>
-
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            How can I control cookies?
-          </h2>
-          <p>
-            You have the right to decide whether to accept or reject cookies. You 
-            can exercise your cookie preferences by visiting the Cookie Settings 
-            Panel (if you have implemented one) or by modifying your browser 
-            settings.
-          </p>
-          <p>
-            Most web browsers allow you to manage your cookie preferences. You can 
-            set your browser to refuse cookies or delete certain cookies. Generally 
-            you should also be able to manage similar technologies by using your 
-            browser’s email preferences.
-          </p>
-          <p className="font-semibold text-zinc-100">
-            Please be aware that if you choose to reject cookies, you may not be 
-            able to use the full functionality of our Site.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            Updates to This Cookies Policy
-          </h2>
-          <p>
-            We may update this Cookies Policy from time to time in order to reflect, 
-            for example, changes to the cookies we use or for other operational, 
-            legal, or regulatory reasons. Please therefore re-visit this Cookies 
-            Policy regularly to stay informed about our use of cookies and related 
-            technologies.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            Contact Us
-          </h2>
-          <p>
-            If you have any questions about our use of cookies or other 
-            technologies, please contact us at{' '}
-            <a href="mailto:comicspell97inbox@gmail.com" className="text-[#b5ff42] hover:underline">
-              comicspell97inbox@gmail.com
-            </a>.
-          </p>
-        </div>
-      </section>
-
-    </main>
+      <LegalSection title="Questions">
+        <p>
+          Write to <ContactLink />. You can also block or delete cookies in your browser&apos;s
+          settings, but blocking the needed ones stops sign-in from working.
+        </p>
+      </LegalSection>
+    </LegalPage>
   );
 }

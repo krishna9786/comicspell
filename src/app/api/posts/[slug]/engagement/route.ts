@@ -4,7 +4,7 @@ import { auth } from '@clerk/nextjs/server';
 import type { NextRequest } from 'next/server';
 import { query } from '@/lib/db';
 import { findPublishedPost } from '@/lib/posts';
-import { ensureVisitorCookie, recordView } from '@/lib/views';
+import { syncVisitorCookie, recordView } from '@/lib/views';
 
 let tablesReady: Promise<void> | undefined;
 
@@ -88,7 +88,7 @@ export async function GET(
       },
       { status: 200 }
     );
-    ensureVisitorCookie(request, response);
+    syncVisitorCookie(request, response);
     return response;
   } catch (error) {
     console.error('GET /api/posts/[slug]/engagement error:', error);

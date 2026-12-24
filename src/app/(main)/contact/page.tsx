@@ -116,6 +116,14 @@ export default function ContactPage() {
                   />
                 </div>
 
+                <p className="text-xs text-zinc-400 leading-relaxed">
+                  We use these details only to answer you. See our{' '}
+                  <a href="/privacy-policy" className="underline hover:text-[#b5ff42]">
+                    Privacy Policy
+                  </a>
+                  .
+                </p>
+
                 {errorMsg && (
                   <p className="text-xs text-red-400 bg-red-500/10 border border-red-500/30 rounded-xl px-3 py-2">
                     {errorMsg}
