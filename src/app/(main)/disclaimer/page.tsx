@@ -20,7 +20,7 @@ export default function DisclaimerPage() {
           Disclaimer
         </h1>
         <p className="text-lg text-zinc-400 pt-2">
-          Last Updated: October 26, 2023
+          Last Updated: December 24, 2026
         </p>
       </header>
 
@@ -111,48 +111,13 @@ export default function DisclaimerPage() {
 
         <div className="space-y-4">
           <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            Affiliate Disclaimer
-          </h2>
-          <p>
-            The Site may contain links to affiliate websites, and we may receive an 
-            affiliate commission for any purchases made by you on the affiliate website 
-            using such links. We are a participant in the Amazon Services LLC Associates 
-            Program, an affiliate advertising program designed to provide a means for 
-            us to earn advertising fees by linking to Amazon.com and affiliated websites.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            Testimonials Disclaimer
-          </h2>
-          <p>
-            The Site may contain testimonials by users of our products and/or services. 
-            These testimonials reflect the real-life experiences and opinions of such 
-            users. However, the experiences are personal to those particular users, and 
-            may not necessarily be representative of all users of our products and/or 
-            services. We do not claim, and you should not assume, that all users will 
-            have the same experiences. YOUR INDIVIDUAL RESULTS MAY VARY.
-          </p>
-          <p>
-            The testimonials on the Site are submitted in various forms such as text, 
-            audio and/or video, and are reviewed by us before being posted. They appear 
-            on the Site verbatim as given by the users, except for the correction of 
-            grammar or typing errors. Some testimonials may have been shortened for the 
-            sake of brevity where the full testimonial contained extraneous information 
-            not relevant to the general public.
-          </p>
-        </div>
-
-        <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
             Changes and Amendments
           </h2>
           <p>
             We reserve the right to modify this Disclaimer or its terms relating to the 
             Website and Services at any time, effective upon posting of an updated version 
             of this Disclaimer on the Website. When we do, we will revise the updated 
-            date at the bottom of this page.
+            date at the top of this page.
           </p>
         </div>
 
@@ -175,8 +140,8 @@ export default function DisclaimerPage() {
           </h2>
           <p>
             If you have any questions about this Disclaimer, please contact us at{' '}
-            <a href="mailto:comicspell97inbox@gmail.com" className="text-[#b5ff42] hover:underline">
-              comicspell97inbox@gmail.com
+            <a href="mailto:contact@comicspell.com" className="text-[#b5ff42] hover:underline">
+              contact@comicspell.com
             </a>.
           </p>
         </div>

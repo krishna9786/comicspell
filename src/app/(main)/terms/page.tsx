@@ -19,7 +19,7 @@ export default function TermsOfServicePage() {
           Terms of Service
         </h1>
         <p className="text-lg text-zinc-400 pt-2">
-          Last Updated: October 26, 2023
+          Last Updated: December 24, 2026
         </p>
       </header>
 
@@ -151,8 +151,8 @@ export default function TermsOfServicePage() {
           </h2>
           <p>
             If you have any questions about these Terms, please contact us at{' '}
-            <a href="mailto:comicspell97inbox@gmail.com" className="text-[#b5ff42] hover:underline">
-              comicspell97inbox@gmail.com
+            <a href="mailto:contact@comicspell.com" className="text-[#b5ff42] hover:underline">
+              contact@comicspell.com
             </a>.
           </p>
         </div>

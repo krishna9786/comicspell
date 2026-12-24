@@ -1,5 +1,6 @@
 import { userAgent } from 'next/server';
 import type { NextRequest, NextResponse } from 'next/server';
+import { CONSENT_COOKIE, type CookieChoice } from '@/lib/cookie-consent';
 import { query } from '@/lib/db';
 
 const VISITOR_COOKIE = 'cs_visitor';
@@ -11,13 +12,30 @@ const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const AUTOMATED_AGENT =
   /(?<!cu)bot\b|crawler|spider|headless|lighthouse|curl|wget|python|node|axios|go-http-client|okhttp|java\//i;
 
+function hasConsent(request: NextRequest) {
+  return request.cookies.get(CONSENT_COOKIE)?.value === 'all';
+}
+
 function getVisitorId(request: NextRequest) {
   const id = request.cookies.get(VISITOR_COOKIE)?.value;
   return id && UUID.test(id) ? id : null;
 }
 
-/** Gives a new visitor the random id that recognises them on later visits. */
-export function ensureVisitorCookie(request: NextRequest, response: NextResponse) {
+/**
+ * Gives a visitor who allowed it the random id that recognises them on later
+ * visits, and takes the id away from everyone else. Pass the choice when it was
+ * made in this same request.
+ */
+export function syncVisitorCookie(
+  request: NextRequest,
+  response: NextResponse,
+  choice?: CookieChoice
+) {
+  const allowed = choice ? choice === 'all' : hasConsent(request);
+  if (!allowed) {
+    if (request.cookies.has(VISITOR_COOKIE)) response.cookies.delete(VISITOR_COOKIE);
+    return;
+  }
   if (getVisitorId(request)) return;
   response.cookies.set(VISITOR_COOKIE, crypto.randomUUID(), {
     httpOnly: true,
@@ -32,8 +50,8 @@ export function ensureVisitorCookie(request: NextRequest, response: NextResponse
  * Adds one view the first time a visitor opens an article, and returns the new
  * total, or null when the visit doesn't count.
  *
- * A browser that never returns the visitor cookie isn't counted: every refresh
- * would look like a new person. A signed-in visitor is remembered both by
+ * A guest is counted only if they allowed the visitor cookie and their browser
+ * returns it: otherwise every refresh would look like a new person. A signed-in visitor is remembered both by
  * account and by browser, so signing in or out doesn't add a second view.
  */
 export async function recordView(
@@ -44,7 +62,7 @@ export async function recordView(
   const agent = request.headers.get('user-agent');
   if (!agent || userAgent(request).isBot || AUTOMATED_AGENT.test(agent)) return null;
 
-  const visitorId = getVisitorId(request);
+  const visitorId = hasConsent(request) ? getVisitorId(request) : null;
   const viewerKeys: string[] = [];
   if (visitorId) viewerKeys.push(`guest:${visitorId}`);
   if (userId) viewerKeys.push(`user:${userId}`);

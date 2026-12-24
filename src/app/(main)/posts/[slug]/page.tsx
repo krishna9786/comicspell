@@ -6,6 +6,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { useAuth } from '@clerk/nextjs';
 import React from 'react';
+import { COOKIES_ALLOWED } from '@/lib/cookie-consent';
 import CommentSection from '@/components/comments/CommentSection';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
 import { categoryHref } from '@/lib/slug';
@@ -212,6 +213,23 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
     let active = true;
     const leaving = new AbortController();
 
+    async function reportView() {
+      const res = await fetch(`/api/posts/${encodeURIComponent(slug)}/engagement`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'view' }),
+      });
+      if (!res.ok || !active) return;
+      const data = await res.json();
+      if (typeof data.viewsCount === 'number') setViews(data.viewsCount);
+    }
+
+    // A guest who accepts cookies while reading is counted for this article too.
+    const onCookiesAllowed = () => {
+      reportView().catch((err) => console.error('Failed to report the view:', err));
+    };
+    window.addEventListener(COOKIES_ALLOWED, onCookiesAllowed);
+
     async function loadPostAndEngagement() {
       setIsLoadingPost(true);
       try {
@@ -249,22 +267,12 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
         }
 
         // 2. Report the view once the article is on screen. The request above
-        // set the visitor cookie, and the server decides whether it counts.
+        // set the visitor cookie if the reader allows it, and the server decides
+        // whether the view counts.
         if (!getEngRes.ok) return;
         await whenVisible(leaving.signal);
         if (!active) return;
-        const viewRes = await fetch(
-          `/api/posts/${encodeURIComponent(slug)}/engagement`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ action: 'view' }),
-          }
-        );
-        if (viewRes.ok && active) {
-          const viewData = await viewRes.json();
-          if (typeof viewData.viewsCount === 'number') setViews(viewData.viewsCount);
-        }
+        await reportView();
       } catch (err) {
         console.error('Failed to load post or engagement:', err);
       } finally {
@@ -281,6 +289,7 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
     return () => {
       active = false;
       leaving.abort();
+      window.removeEventListener(COOKIES_ALLOWED, onCookiesAllowed);
     };
   }, [slug]);
 

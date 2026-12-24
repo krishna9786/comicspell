@@ -19,7 +19,7 @@ export default function DmcaPolicyPage() {
           DMCA Policy
         </h1>
         <p className="text-lg text-zinc-400 pt-2">
-          Last Updated: October 26, 2023
+          Last Updated: December 24, 2026
         </p>
       </header>
 
@@ -39,20 +39,16 @@ export default function DmcaPolicyPage() {
           and the procedure for submitting a takedown request.
         </p>
         <p className="font-semibold text-zinc-100">
-          Designated Copyright Agent
+          Where to send a notice
         </p>
         <p>
-          We have registered a Designated Copyright Agent with the United States Copyright 
-          Office. If you believe that your work has been copied in a way that constitutes 
-          copyright infringement, please submit your Notification of Alleged Infringement 
-          to our Designated Copyright Agent at:
+          If you believe that your work has been copied in a way that constitutes 
+          copyright infringement, please send your notice of infringement by email to:
         </p>
         <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-xl text-sm text-zinc-300 max-w-lg">
-          <p className="font-bold text-white">Comicspell Legal Department</p>
-          <p>Attn: DMCA Copyright Agent</p>
-          <p>[Insert Physical Address Line 1]</p>
-          <p>[Insert City, State, Zip Code]</p>
-          <p>Email: <a href="mailto:legal@comicspell.com" className="text-[#b5ff42] hover:underline">legal@comicspell.com</a></p>
+          <p className="font-bold text-white">Comicspell</p>
+          <p>Subject line: Copyright notice</p>
+          <p>Email: <a href="mailto:contact@comicspell.com" className="text-[#b5ff42] hover:underline">contact@comicspell.com</a></p>
         </div>
       </section>
 
@@ -66,7 +62,7 @@ export default function DmcaPolicyPage() {
             If you are a copyright owner, or authorized to act on behalf of one, and 
             you believe that content residing on or accessible through the Site infringes 
             your copyright, please send a written notice of infringement (&quot;DMCA Notice&quot;) 
-            to our Designated Agent (contact information provided above).
+            to the email address above.
           </p>
           <p>
             To be effective, your DMCA Notice must include the following:
@@ -105,7 +101,7 @@ export default function DmcaPolicyPage() {
           <p>
             If you believe that your content was removed (or to which access was disabled) 
             as a result of a mistake or misidentification of the material, you may submit 
-            a counter-notification to our Designated Agent.
+            a counter-notification to the same email address.
           </p>
           <p>
             To be effective, your Counter-Notification must be in writing and include 
