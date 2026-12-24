@@ -1,6 +1,7 @@
 // src/components/WriteForUsClient.tsx
 'use client';
 
+import Link from 'next/link';
 import React, {
   useCallback,
   useEffect,
@@ -30,6 +31,8 @@ interface WriteForUsPortalProps {
   writer?: WriterProfile;
   /** Whether "published" puts the article live, instead of in the review queue. */
   canPublish?: boolean;
+  /** Called for "Write another article", after one was sent. */
+  onStartNew?: () => void;
   onSubmitAction?: (formData: FormData) => Promise<SubmitResult | void>;
 }
 
@@ -121,6 +124,7 @@ export default function WriteForUsPortal({
   initialPost,
   writer,
   canPublish = true,
+  onStartNew,
   onSubmitAction,
 }: WriteForUsPortalProps) {
   const editorRef = useRef<HTMLDivElement | null>(null);
@@ -145,7 +149,7 @@ export default function WriteForUsPortal({
   const [postTitle, setPostTitle] = useState<string>(initialPost?.title || '');
   const [postContent, setPostContent] = useState<string>(initialHtml);
   const [wordCount, setWordCount] = useState<number>(() => {
-    const plain = seedContent.replace(/<[^>]+>/g, ' ').trim();
+    const plain = initialHtml.replace(/<[^>]+>/g, ' ').trim();
     return plain ? plain.split(/\s+/).length : 0;
   });
   const profileCategory = categoryForFandom(writer?.fandom);
@@ -158,6 +162,14 @@ export default function WriteForUsPortal({
   const [ownDescription, setOwnDescription] = useState<string | null>(
     initialPost?.short_description || null
   );
+  // One that was filled in automatically goes on following the article after it is reopened.
+  const savedDescription = initialPost?.short_description;
+  const savedWasAuto = useMemo(
+    () =>
+      Boolean(savedDescription) &&
+      describeArticle(initialPost?.title ?? '', initialHtml) === savedDescription,
+    [savedDescription, initialPost?.title, initialHtml]
+  );
   const summary = useMemo(() => describeArticle(postTitle, postContent), [postTitle, postContent]);
   // The server can't read the article's HTML, so it starts out empty there.
   const autoDescription = useSyncExternalStore(
@@ -165,7 +177,12 @@ export default function WriteForUsPortal({
     () => summary,
     () => ''
   );
-  const description = ownDescription ?? autoDescription;
+  const isAutoDescription = useSyncExternalStore(
+    subscribeToNothing,
+    () => ownDescription === null || (savedWasAuto && ownDescription === savedDescription),
+    () => ownDescription === null
+  );
+  const description = isAutoDescription ? autoDescription : (ownDescription ?? '');
 
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>(initialPost?.image_url || '');
@@ -201,7 +218,8 @@ export default function WriteForUsPortal({
   const [activeCustomEmoji, setActiveCustomEmoji] = useState<CustomBulletEmoji>('❤️');
 
   const [notice, setNotice] = useState<string>('');
-  const [submitted, setSubmitted] = useState<'draft' | 'review' | null>(null);
+  const [isSent, setIsSent] = useState(false);
+  const [isDraftSaved, setIsDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   // Set at once, unlike state, so a double click can't save the article twice.
   const submittingRef = useRef(false);
@@ -960,7 +978,13 @@ export default function WriteForUsPortal({
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (submittingRef.current) return;
-    const missing = checklist.find((item) => item.required && !item.done);
+    const submitter = (e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null;
+    const isDraft = submitter?.value === 'draft';
+    setIsDraftSaved(false);
+    // An unfinished draft is fine, but it needs a title to be found again.
+    const missing = checklist.find(
+      (item) => item.required && !item.done && (!isDraft || item.label === 'Title')
+    );
     if (missing) {
       setNotice(missing.ask);
       return;
@@ -1013,6 +1037,8 @@ export default function WriteForUsPortal({
       const result = await onSubmitAction(formData);
       if (result?.error) {
         setNotice(result.error);
+      } else if (result?.submitted === 'draft') {
+        setIsDraftSaved(true);
       } else if (result?.submitted) {
         setPostTitle('');
         setPostContent('');
@@ -1027,7 +1053,7 @@ export default function WriteForUsPortal({
         setCollageImages([]);
         setIsEditorExpanded(false);
         savedRangeRef.current = null;
-        setSubmitted(result.submitted);
+        setIsSent(true);
       }
     }
   };
@@ -1052,7 +1078,7 @@ export default function WriteForUsPortal({
       label: 'Article text',
       done: wordCount > 0,
       required: true,
-      ask: 'Write your article before you save it.',
+      ask: 'Write your article before you send it.',
     },
     {
       label: 'Content category',
@@ -1070,31 +1096,42 @@ export default function WriteForUsPortal({
       className={`${styles.page} ${writer ? 'mx-auto w-full max-w-6xl p-4 sm:p-6' : 'w-full'}`}
       style={{ '--accent': categoryMood(selectedCategory).color } as React.CSSProperties}
     >
-      {submitted ? (
+      {isSent ? (
         <div className="flex flex-col items-center gap-5 py-10 text-center">
           <div className={`${styles.burst} flex h-56 w-56 items-center justify-center`}>
-            <span className={`${styles.comic} -rotate-6 text-6xl text-black`}>
-              {submitted === 'review' ? 'Sent!' : 'Saved!'}
-            </span>
+            <span className={`${styles.comic} -rotate-6 text-6xl text-black`}>Sent!</span>
           </div>
-          <h2 className="text-2xl font-extrabold text-white">
-            {submitted === 'review' ? 'Your article is with our editors' : 'Your draft is saved'}
-          </h2>
+          <h2 className="text-2xl font-extrabold text-white">Your article is with our editors</h2>
           <p className="max-w-md text-sm leading-relaxed text-zinc-300">
-            {submitted === 'review'
-              ? 'They will check it for original writing and our rules. Once approved, it goes live and shows on your profile.'
-              : 'The editors keep it in their list, and nothing goes live until they approve it.'}
+            They will check it for original writing and our rules. Once approved, it goes live and
+            shows on your profile.
           </p>
-          <button
-            type="button"
-            onClick={() => setSubmitted(null)}
-            className="cursor-pointer rounded-xl bg-[#b5ff42] px-6 py-3 text-sm font-bold text-black transition hover:bg-[#a2ef2d]"
-          >
-            Write another article
-          </button>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setIsSent(false);
+                onStartNew?.();
+              }}
+              className="cursor-pointer rounded-xl bg-[#b5ff42] px-6 py-3 text-sm font-bold text-black transition hover:bg-[#a2ef2d]"
+            >
+              Write another article
+            </button>
+            <Link
+              href="/write-for-us/my-articles"
+              className="rounded-xl border border-zinc-700 bg-zinc-900 px-6 py-3 text-sm font-bold text-white transition hover:bg-zinc-800"
+            >
+              My articles
+            </Link>
+          </div>
         </div>
       ) : (
-        <form onSubmit={handleSubmit} noValidate className="space-y-6">
+        <form
+          onSubmit={handleSubmit}
+          onInput={() => setIsDraftSaved(false)}
+          noValidate
+          className="space-y-6"
+        >
           {writer ? (
             <WriterHero writer={writer} category={selectedCategory} />
           ) : (
@@ -1647,11 +1684,11 @@ export default function WriteForUsPortal({
                   className={`${FIELD} resize-none leading-relaxed`}
                 />
                 <p id="short-description-help" className="text-xs text-zinc-400">
-                  {ownDescription === null
+                  {isAutoDescription
                     ? 'Shown on the article cards and in search results. Made from your article, and you can change it.'
                     : 'Shown on the article cards and in search results. This is your own version.'}
                 </p>
-                {ownDescription !== null && (
+                {!isAutoDescription && (
                   <button
                     type="button"
                     onClick={() => setOwnDescription(null)}
@@ -1771,6 +1808,16 @@ export default function WriteForUsPortal({
             {notice && (
               <p role="alert" className="w-full text-sm font-semibold text-orange-400 sm:w-auto sm:flex-1">
                 {notice}
+              </p>
+            )}
+            {isDraftSaved && (
+              <p role="status" className="w-full text-sm font-semibold text-[#b5ff42] sm:w-auto sm:flex-1">
+                ✓ Draft saved.{' '}
+                {writer && (
+                  <Link href="/write-for-us/my-articles" className="underline underline-offset-2">
+                    Find it in My articles
+                  </Link>
+                )}
               </p>
             )}
             <button

@@ -8,6 +8,7 @@ import LogoutButton from '@/components/LogoutButton';
 import ContinueIssueButton from '@/components/admin/ContinueIssueButton';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
+import { IS_WRITER_DRAFT } from '@/lib/drafts';
 import type { Post } from '@/lib/types';
 import { savePost, updateStatus } from './actions';
 
@@ -22,7 +23,7 @@ export const maxDuration = 60;
 const PAGE_SIZE = 50;
 
 const FILTERS: Record<string, string> = {
-  pending: "WHERE LOWER(status) IS DISTINCT FROM 'published'",
+  pending: `WHERE LOWER(status) IS DISTINCT FROM 'published' AND NOT ${IS_WRITER_DRAFT}`,
   published: "WHERE LOWER(status) = 'published'",
   all: '',
 };
@@ -181,13 +182,14 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
   const where = FILTERS[tab];
   const [list, count] = await Promise.all([
     query(
-      `SELECT id, title, slug, author, category, status FROM posts ${where}
+      `SELECT id, title, slug, author, category, status, ${IS_WRITER_DRAFT} AS is_writer_draft
+       FROM posts ${where}
        ORDER BY id DESC LIMIT $1 OFFSET $2`,
       [PAGE_SIZE, (page - 1) * PAGE_SIZE]
     ),
     query(`SELECT COUNT(*)::int AS total FROM posts ${where}`),
   ]);
-  const posts: Post[] = list.rows;
+  const posts: (Post & { is_writer_draft: boolean })[] = list.rows;
   const total: number = count.rows[0].total;
 
   return (
@@ -207,7 +209,7 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
                 <p className="text-xs text-zinc-400 font-mono">
                   Slug: /{post.slug} | Author: {post.author} | Category: {post.category} | Status:{' '}
                   <span className={`uppercase font-bold ${isLive(post) ? 'text-[#b5ff42]' : 'text-yellow-400'}`}>
-                    {isLive(post) ? 'PUBLISHED' : 'DRAFT'}
+                    {isLive(post) ? 'PUBLISHED' : post.is_writer_draft ? 'STILL BEING WRITTEN' : 'IN REVIEW'}
                   </span>
                 </p>
               </div>
@@ -219,24 +221,27 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
                   ✏️ Edit Article
                 </Link>
 
-                <form action={updateStatus}>
-                  <input type="hidden" name="postId" value={post.id} />
-                  <input
-                    type="hidden"
-                    name="isPublished"
-                    value={isLive(post) ? 'false' : 'true'}
-                  />
-                  <button
-                    type="submit"
-                    className={`px-4 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
-                      isLive(post)
-                        ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                        : 'bg-[#b5ff42] text-black hover:opacity-90'
-                    }`}
-                  >
-                    {isLive(post) ? 'Move to Draft' : 'Publish Article'}
-                  </button>
-                </form>
+                {/* An article still being written is not ready to publish with one click. */}
+                {!post.is_writer_draft && (
+                  <form action={updateStatus}>
+                    <input type="hidden" name="postId" value={post.id} />
+                    <input
+                      type="hidden"
+                      name="isPublished"
+                      value={isLive(post) ? 'false' : 'true'}
+                    />
+                    <button
+                      type="submit"
+                      className={`px-4 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
+                        isLive(post)
+                          ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                          : 'bg-[#b5ff42] text-black hover:opacity-90'
+                      }`}
+                    >
+                      {isLive(post) ? 'Move to Draft' : 'Publish Article'}
+                    </button>
+                  </form>
+                )}
               </div>
             </div>
           ))

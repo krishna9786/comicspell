@@ -1,9 +1,16 @@
 // src/app/api/posts/route.ts
 import { NextResponse } from 'next/server';
-import { currentUser } from '@clerk/nextjs/server';
+import { currentUser, type User } from '@clerk/nextjs/server';
 import type { NextRequest } from 'next/server';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
+import {
+  APPROVED,
+  IN_REVIEW,
+  IS_WRITER_DRAFT,
+  WRITER_DRAFT,
+  isPostId,
+} from '@/lib/drafts';
 import { PAGE_SIZE, readPage } from '@/lib/paging';
 import { getWriterPages, getWriterProfile } from '@/lib/profiles';
 import { toSlug } from '@/lib/slug';
@@ -124,32 +131,65 @@ export async function GET(request: NextRequest) {
 
 const text = (value: unknown) => (typeof value === 'string' ? value.trim() : '');
 
-// POST: create a post. Only the admin can publish; everyone else's goes to review.
+type WrittenPost = { values: unknown[] };
+
+// Reads and checks an article sent by its writer. A draft only needs a title; the
+// rest is asked for once it is sent for review. Only the admin can publish.
+async function readWrittenPost(
+  user: User,
+  body: Record<string, unknown>
+): Promise<WrittenPost | { error: string }> {
+  const title = text(body.title);
+  const content = text(body.content);
+  const category = text(body.category);
+  const isDraft = text(body.status).toLowerCase() !== 'published';
+
+  if (!title) return { error: 'Please enter a title' };
+  if (!isDraft && !content) return { error: 'Article text is required' };
+  if (!isDraft && !category) return { error: 'Please choose a content category' };
+
+  const publish = !isDraft && Boolean(await getAdmin());
+  // Always the name on the writer's own profile, never one sent with the article.
+  const { name: byline } = await getWriterProfile(user);
+  const slug = toSlug(title) || `post-${Date.now()}`;
+
+  return {
+    values: [
+      user.id,
+      title,
+      slug,
+      text(body.short_description),
+      content,
+      byline,
+      category,
+      text(body.image_url),
+      text(body.image_credit),
+      publish ? 'published' : 'draft',
+      publish,
+      publish ? APPROVED : isDraft ? WRITER_DRAFT : IN_REVIEW,
+    ],
+  };
+}
+
+function saveFailed(error: unknown) {
+  if ((error as { code?: string }).code === '23505') {
+    return NextResponse.json(
+      { error: 'An article with this title already exists. Please change the title.' },
+      { status: 409 }
+    );
+  }
+  console.error('Error saving post:', error);
+  return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+}
+
+// POST: a new article.
 export async function POST(req: NextRequest) {
   try {
     const user = await currentUser();
-    if (!user) {
-      return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-    }
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const body = await req.json();
-    const title = text(body.title);
-    const content = text(body.content);
-    const slug = toSlug(text(body.slug) || title) || `post-${Date.now()}`;
-
-    const category = text(body.category);
-
-    if (!title || !content) {
-      return NextResponse.json({ error: 'Title and article text are required' }, { status: 400 });
-    }
-    if (!category) {
-      return NextResponse.json({ error: 'Please choose a content category' }, { status: 400 });
-    }
-
-    // Always the name on the writer's own profile, never one sent with the article.
-    const { name: byline } = await getWriterProfile(user);
-
-    const publish = text(body.status).toLowerCase() === 'published' && Boolean(await getAdmin());
+    const post = await readWrittenPost(user, await req.json());
+    if ('error' in post) return NextResponse.json({ error: post.error }, { status: 400 });
 
     const result = await query(
       `INSERT INTO posts (
@@ -159,31 +199,47 @@ export async function POST(req: NextRequest) {
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
                CASE WHEN $11::boolean THEN CURRENT_DATE END)
        RETURNING id, slug, status`,
-      [
-        user.id,
-        title,
-        slug,
-        text(body.short_description),
-        content,
-        byline,
-        category,
-        text(body.image_url),
-        text(body.image_credit),
-        publish ? 'published' : 'draft',
-        publish,
-        publish ? 'Approved' : 'Pending',
-      ]
+      post.values
     );
-
     return NextResponse.json({ success: true, post: result.rows[0] }, { status: 201 });
   } catch (error) {
-    if ((error as { code?: string }).code === '23505') {
+    return saveFailed(error);
+  }
+}
+
+// PUT: go on with your own draft. Once it is in review or live, only the admin edits it.
+export async function PUT(req: NextRequest) {
+  try {
+    const user = await currentUser();
+    if (!user) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const body = await req.json();
+    const id = Number(body.id);
+    if (!isPostId(id)) {
+      return NextResponse.json({ error: 'Which draft is missing' }, { status: 400 });
+    }
+
+    const post = await readWrittenPost(user, body);
+    if ('error' in post) return NextResponse.json({ error: post.error }, { status: 400 });
+
+    const result = await query(
+      `UPDATE posts
+       SET title = $2, slug = $3, short_description = $4, content = $5, author = $6,
+           category = $7, image_url = $8, image_credit = $9, status = $10,
+           is_published = $11, safety_status = $12, updated_at = NOW(),
+           published_on = CASE WHEN $11::boolean THEN CURRENT_DATE END
+       WHERE id = $13 AND clerk_id = $1 AND ${IS_WRITER_DRAFT}
+       RETURNING id, slug, status`,
+      [...post.values, id]
+    );
+    if (result.rows.length === 0) {
       return NextResponse.json(
-        { error: 'An article with this title already exists. Please change the title.' },
+        { error: 'This draft was already sent or removed, so it can’t be changed here.' },
         { status: 409 }
       );
     }
-    console.error('Error creating post:', error);
-    return NextResponse.json({ error: 'Internal Server Error' }, { status: 500 });
+    return NextResponse.json({ success: true, post: result.rows[0] });
+  } catch (error) {
+    return saveFailed(error);
   }
 }

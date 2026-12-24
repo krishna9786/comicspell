@@ -5,16 +5,22 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
+import { APPROVED, IN_REVIEW, IS_WRITER_DRAFT, WRITER_DRAFT } from '@/lib/drafts';
 import { toSlug } from '@/lib/slug';
 
 const ADMIN_PATH = '/admin/comicspell-secret-admin-9x7q';
 
 // The site shows posts by `status`; `is_published` is kept in step with it.
+// A draft that was never sent for review stays out of the queue.
 // The publish date is set when a post goes live, not on every later edit.
 const SET_PUBLISHED = (n: number) => `
   status = CASE WHEN $${n}::boolean THEN 'published' ELSE 'draft' END,
   is_published = $${n}::boolean,
-  safety_status = CASE WHEN $${n}::boolean THEN 'Approved' ELSE 'Pending' END,
+  safety_status = CASE
+    WHEN $${n}::boolean THEN '${APPROVED}'
+    WHEN ${IS_WRITER_DRAFT} THEN '${WRITER_DRAFT}'
+    ELSE '${IN_REVIEW}'
+  END,
   published_on = CASE
     WHEN $${n}::boolean AND LOWER(status) IS DISTINCT FROM 'published' THEN CURRENT_DATE
     ELSE published_on
@@ -45,7 +51,7 @@ export async function savePost(formData: FormData): Promise<{ error?: string }> 
   const fields = [
     title,
     text('short_description'),
-    text('category') || 'Marvel',
+    text('category') || (publish ? 'Marvel' : ''),
     text('image_url'),
     text('image_credit'),
     text('content'),
@@ -71,7 +77,7 @@ export async function savePost(formData: FormData): Promise<{ error?: string }> 
          ) VALUES (
            $1, $2, $3, $4, $5, $6, $7::boolean,
            CASE WHEN $7::boolean THEN 'published' ELSE 'draft' END,
-           CASE WHEN $7::boolean THEN 'Approved' ELSE 'Pending' END,
+           CASE WHEN $7::boolean THEN '${APPROVED}' ELSE '${WRITER_DRAFT}' END,
            CASE WHEN $7::boolean THEN CURRENT_DATE END,
            $8, $9, $10
          )`,
