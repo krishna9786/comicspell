@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { TEAM_EMAIL_FROM } from '@/lib/site';
+import { CONTACT_EMAIL, TEAM_EMAIL_FROM } from '@/lib/site';
 import { sql } from '@/lib/sql';
 
 const ALLOWED_TOPICS = [
@@ -62,7 +62,6 @@ export async function POST(req: Request) {
       });
     }
 
-    const notifyEmail = process.env.NOTIFY_EMAIL || 'krishna97inbox@gmail.com';
     const topicsText = topics.join(', ');
     const topicBadgesHtml = topics
       .map(
@@ -80,7 +79,7 @@ export async function POST(req: Request) {
         },
         body: JSON.stringify({
           from: TEAM_EMAIL_FROM,
-          to: [notifyEmail],
+          to: [CONTACT_EMAIL],
           reply_to: email,
           subject: `New Comicspell Newsletter Subscriber: ${topicsText}`,
           text: `New subscriber: ${email}\nSelected categories: ${topicsText}`,
