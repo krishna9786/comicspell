@@ -18,3 +18,11 @@ export interface Post {
   views_count?: number;
   likes_count?: number;
 }
+
+/** What the editor shows about the person writing, from their profile page. */
+export interface WriterProfile {
+  slug: string;
+  name: string;
+  picture: string | null;
+  fandom: string | null;
+}

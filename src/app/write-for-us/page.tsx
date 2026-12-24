@@ -1,7 +1,11 @@
+import type { Metadata } from 'next';
 import { currentUser } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
-import { accountName } from '@/lib/profiles';
+import { getAdmin } from '@/lib/admin';
+import { getWriterProfile } from '@/lib/profiles';
 import WriteForUsSubmitWrapper from '@/components/WriteForUsSubmitWrapper';
+
+export const metadata: Metadata = { title: 'Write for us' };
 
 export default async function WriteForUsPage() {
   const user = await currentUser();
@@ -9,7 +13,6 @@ export default async function WriteForUsPage() {
     redirect('/sign-in?redirect_url=%2Fwrite-for-us');
   }
 
-  const authorName = accountName(user) || 'Writer';
-
-  return <WriteForUsSubmitWrapper authorName={authorName} />;
+  const [writer, admin] = await Promise.all([getWriterProfile(user), getAdmin()]);
+  return <WriteForUsSubmitWrapper writer={writer} canPublish={Boolean(admin)} />;
 }

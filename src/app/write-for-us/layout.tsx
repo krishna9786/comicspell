@@ -1,6 +1,8 @@
-// src/app/write-for-us/layout.tsx
 import Link from 'next/link';
+import { Bangers } from 'next/font/google';
 import LogoutButton from '@/components/LogoutButton';
+
+const comicFont = Bangers({ weight: '400', subsets: ['latin'], variable: '--font-comic' });
 
 export default function WriteForUsLayout({
   children,
@@ -8,42 +10,34 @@ export default function WriteForUsLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="h-screen bg-black text-white antialiased flex flex-col overflow-hidden">
-      {/* Full-width Top Navigation for Writer Workspace */}
-      <header className="flex items-center justify-between px-6 py-3 bg-black border-b border-zinc-900 w-full shrink-0 text-xs">
-        <div className="flex items-center space-x-3">
-          <Link
-            href="/"
-            className="font-black tracking-wider text-base uppercase bg-black text-[#b5ff42] px-2 py-0.5 rounded border border-zinc-800"
-          >
-            CS
-          </Link>
-          <span className="font-extrabold tracking-widest text-[#b5ff42] uppercase">
-            Comicspell Writer Portal
-          </span>
-        </div>
+    <div
+      className={`${comicFont.variable} h-dvh bg-black text-white antialiased flex flex-col overflow-hidden`}
+    >
+      <header className="flex items-center justify-between gap-3 border-b border-zinc-800 bg-black px-4 sm:px-6 w-full shrink-0 text-sm">
+        <Link href="/" className="flex items-center gap-3">
+          <img src="/logo.svg" alt="Comicspell" className="h-14 w-auto object-contain" />
+          <span className="hidden font-bold text-white sm:inline">Writer portal</span>
+        </Link>
 
-        <div className="flex items-center space-x-4 font-medium text-zinc-400">
+        <div className="flex items-center gap-4 font-medium text-zinc-300">
           <Link
             href="/write-for-us/formatting"
             target="_blank"
             rel="noopener noreferrer"
-            className="hover:text-[#b5ff42] transition hidden md:inline"
+            className="hover:text-[#b5ff42] transition"
           >
-            Guidelines & Rules to Write
+            <span className="sm:hidden">Rules</span>
+            <span className="hidden sm:inline">Writing rules</span>
           </Link>
-          <Link
-            href="/"
-            className="bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white font-bold px-3 py-1.5 rounded-lg transition border border-zinc-800"
-          >
-            Back to Main Site
+          <Link href="/" className="hover:text-[#b5ff42] transition">
+            <span className="sm:hidden">Site</span>
+            <span className="hidden sm:inline">Back to main site</span>
           </Link>
-          <LogoutButton className="text-red-400 hover:text-red-300 font-bold transition cursor-pointer" />
+          <LogoutButton className="text-red-400 hover:text-red-300 font-semibold transition cursor-pointer" />
         </div>
       </header>
 
-      {/* Main Content Area */}
-      <main className="flex-1 bg-black flex flex-col overflow-hidden">{children}</main>
+      <main className="relative flex-1 min-h-0 overflow-y-auto bg-black">{children}</main>
     </div>
   );
 }
