@@ -37,7 +37,7 @@ function greetingName(firstName: string | null) {
   return /^[\p{L}\p{M}'’ -]{1,40}$/u.test(name) ? name : 'hero';
 }
 
-/** The email a member gets once, the first time they are signed in. */
+/** The email a member gets once, right after they sign up. */
 export function welcomeEmail(firstName: string | null) {
   const name = greetingName(firstName);
 
