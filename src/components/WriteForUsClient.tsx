@@ -1,7 +1,14 @@
 // src/components/WriteForUsClient.tsx
 'use client';
 
-import React, { useCallback, useState, useEffect, useRef } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { unstable_rethrow } from 'next/navigation';
 import CategoryPicker from '@/components/write/CategoryPicker';
 import InspirationQuote from '@/components/write/InspirationQuote';
@@ -10,6 +17,7 @@ import styles from '@/components/write/write.module.css';
 import { ARTICLE_HTML_STYLES } from '@/lib/article-styles';
 import { categoryForFandom, categoryMood } from '@/lib/editor-categories';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
+import { MAX_DESCRIPTION, describeArticle } from '@/lib/short-description';
 import { uploadImage } from '@/lib/upload-image';
 import { getEmbedVideoUrl } from '@/lib/video';
 import type { Post, WriterProfile } from '@/lib/types';
@@ -93,6 +101,8 @@ const toolClass = (isOn: boolean) =>
     isOn ? 'bg-[#b5ff42] text-black' : 'text-zinc-200 hover:bg-zinc-800'
   }`;
 
+const subscribeToNothing = () => () => {};
+
 function ToolbarDivider() {
   return <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-zinc-700" />;
 }
@@ -143,6 +153,19 @@ export default function WriteForUsPortal({
     initialPost?.category || profileCategory
   );
   const [imageCredit, setImageCredit] = useState<string>(initialPost?.image_credit || '');
+
+  // The writer's own short description, or null to go on using the automatic one.
+  const [ownDescription, setOwnDescription] = useState<string | null>(
+    initialPost?.short_description || null
+  );
+  const summary = useMemo(() => describeArticle(postTitle, postContent), [postTitle, postContent]);
+  // The server can't read the article's HTML, so it starts out empty there.
+  const autoDescription = useSyncExternalStore(
+    subscribeToNothing,
+    () => summary,
+    () => ''
+  );
+  const description = ownDescription ?? autoDescription;
 
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>(initialPost?.image_url || '');
@@ -971,7 +994,6 @@ export default function WriteForUsPortal({
     const formData = new FormData(e.currentTarget, submitter);
 
     const finalHtml = buildFinalHtml(buildMediaHtml());
-    const plainText = (editorRef.current?.innerText || finalHtml.replace(/<[^>]+>/g, ' ')).trim();
 
     let finalImageUrl = uploadedUrl || initialPost?.image_url || '';
     if (!finalImageUrl && imageFile) {
@@ -983,7 +1005,7 @@ export default function WriteForUsPortal({
       if (initialPost?.id) formData.append('postId', String(initialPost.id));
       formData.append('title', postTitle);
       formData.append('content', finalHtml);
-      formData.append('short_description', plainText.substring(0, 150));
+      formData.append('short_description', description.trim() || autoDescription);
       formData.append('category', selectedCategory);
       formData.append('image_url', finalImageUrl);
       formData.append('image_credit', imageCredit);
@@ -999,6 +1021,7 @@ export default function WriteForUsPortal({
         setImagePreview('');
         setUploadedUrl('');
         setImageCredit('');
+        setOwnDescription(null);
         setVideoUrl('');
         setShowVideoInput(false);
         setCollageImages([]);
@@ -1602,6 +1625,41 @@ export default function WriteForUsPortal({
                       : undefined
                   }
                 />
+              </div>
+
+              <div className={`${PANEL} space-y-2`}>
+                <div className="flex items-center justify-between text-sm">
+                  <label htmlFor="short-description" className="font-bold text-white">
+                    Short description
+                  </label>
+                  <span className="text-xs text-zinc-400 tabular-nums">
+                    {description.length} of {MAX_DESCRIPTION}
+                  </span>
+                </div>
+                <textarea
+                  id="short-description"
+                  rows={5}
+                  maxLength={MAX_DESCRIPTION}
+                  value={description}
+                  onChange={(e) => setOwnDescription(e.target.value)}
+                  aria-describedby="short-description-help"
+                  placeholder="Fills in by itself as you write"
+                  className={`${FIELD} resize-none leading-relaxed`}
+                />
+                <p id="short-description-help" className="text-xs text-zinc-400">
+                  {ownDescription === null
+                    ? 'Shown on the article cards and in search results. Made from your article, and you can change it.'
+                    : 'Shown on the article cards and in search results. This is your own version.'}
+                </p>
+                {ownDescription !== null && (
+                  <button
+                    type="button"
+                    onClick={() => setOwnDescription(null)}
+                    className="cursor-pointer text-sm font-semibold text-(--accent) underline underline-offset-2 hover:text-white"
+                  >
+                    Make it from the article
+                  </button>
+                )}
               </div>
 
               <div className={`${PANEL} space-y-3`}>

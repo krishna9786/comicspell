@@ -303,7 +303,7 @@ function ArticleList() {
                     href={article.slug ? `/posts/${article.slug}` : `/posts/${article.id}`}
                     className="block"
                   >
-                    <p className="text-zinc-400 text-sm leading-relaxed mb-6">
+                    <p className="text-zinc-400 text-sm leading-relaxed mb-6 line-clamp-5">
                       {article.short_description}
                     </p>
                   </Link>

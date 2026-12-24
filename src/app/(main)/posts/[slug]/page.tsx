@@ -10,6 +10,7 @@ import { ARTICLE_HTML_STYLES } from '@/lib/article-styles';
 import { COOKIES_ALLOWED } from '@/lib/cookie-consent';
 import CommentSection from '@/components/comments/CommentSection';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
+import { repeatsArticle } from '@/lib/short-description';
 import { categoryHref } from '@/lib/slug';
 import type { Post } from '@/lib/types';
 
@@ -529,9 +530,12 @@ export default function ArticlePage({ params }: { params: Promise<{ slug: string
           <div className="min-w-0 lg:w-[182%] lg:-ml-[25%] space-y-8">
             <div className="bg-black border border-zinc-900 rounded-3xl p-5 sm:p-8 md:p-12 shadow-2xl space-y-6">
               <div className="max-w-none text-zinc-300 space-y-4 text-base md:text-lg leading-relaxed">
-                <p className="font-medium text-white text-lg md:text-xl">
-                  {post?.short_description}
-                </p>
+                {post?.short_description &&
+                  !repeatsArticle(post.short_description, post.content ?? '') && (
+                    <p className="font-medium text-white text-lg md:text-xl">
+                      {post.short_description}
+                    </p>
+                  )}
 
                 {post?.content ? (
                   <div className="space-y-2">{renderArticleBody(post.content)}</div>
