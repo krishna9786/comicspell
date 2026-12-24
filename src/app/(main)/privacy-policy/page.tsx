@@ -13,12 +13,12 @@ export default function PrivacyPolicyPage() {
       <div className="space-y-4">
         <p>
           This policy explains what personal data comicspell.com collects, why, who receives it and
-          what you can do about it. Comicspell (&quot;we&quot;) is a non-commercial website and is
-          responsible for this data. For any question or request, write to <ContactLink />.
+          what you can do about it. Comicspell (&quot;we&quot;) is a private hobby project that
+          earns no money, and is responsible for this data. For any question or request, write to <ContactLink />.
         </p>
         <p>
           You can read the site without an account. We show no advertising, use no advertising
-          trackers, do not sell your data and earn no money from the site.
+          trackers and do not sell your data.
         </p>
       </div>
 
