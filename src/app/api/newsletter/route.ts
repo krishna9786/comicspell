@@ -1,23 +1,12 @@
 import { NextResponse } from 'next/server';
+import { escapeHtml } from '@/lib/escape-html';
+import { NEWSLETTER_TOPICS } from '@/lib/newsletter-topics';
 import { CONTACT_EMAIL, TEAM_EMAIL_FROM } from '@/lib/site';
 import { sql } from '@/lib/sql';
+import { unsubscribeHeaders, unsubscribeUrl } from '@/lib/unsubscribe';
 
-const ALLOWED_TOPICS = [
-  'Marvel',
-  'DC Comics',
-  'Anime',
-  'Movies/Series',
-  'K-Drama',
-];
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
+// Only addresses Resend accepts: one it refuses would hold up everyone sent with it.
+const EMAIL = /^[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 
 export async function POST(req: Request) {
   try {
@@ -25,7 +14,7 @@ export async function POST(req: Request) {
     const email = String(body.email || '').trim().toLowerCase();
     const rawTopics = Array.isArray(body.topics) ? body.topics : [];
 
-    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    if (!EMAIL.test(email)) {
       return NextResponse.json(
         { error: 'Please enter a valid email address.' },
         { status: 400 }
@@ -33,7 +22,7 @@ export async function POST(req: Request) {
     }
 
     const topics = rawTopics.filter((t: unknown): t is string =>
-      typeof t === 'string' && ALLOWED_TOPICS.includes(t)
+      typeof t === 'string' && NEWSLETTER_TOPICS.includes(t)
     );
 
     if (topics.length === 0) {
@@ -48,7 +37,7 @@ export async function POST(req: Request) {
       VALUES (${email}, ${topics})
       ON CONFLICT (email)
       DO UPDATE SET topics = EXCLUDED.topics
-      RETURNING (xmax = 0) AS is_new
+      RETURNING (xmax = 0) AS is_new, unsubscribe_token
     `;
 
     // Only a new address gets emails, so the form can't be used to flood someone's inbox.
@@ -108,6 +97,7 @@ export async function POST(req: Request) {
         body: JSON.stringify({
           from: TEAM_EMAIL_FROM,
           to: [email],
+          headers: unsubscribeHeaders(subscriber.unsubscribe_token),
           subject: 'You’re in — Welcome to the Comicspell Dispatch',
           text: [
             'Welcome to Comicspell!',
@@ -116,6 +106,8 @@ export async function POST(req: Request) {
             'Expect curated breakdowns, reviews, and highlights across comics, anime, film, and series.',
             '',
             'Explore more at https://www.comicspell.com',
+            '',
+            `Unsubscribe: ${unsubscribeUrl(subscriber.unsubscribe_token)}`,
           ].join('\n'),
           html: `
             <div style="background:#090d16;padding:32px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#f8fafc;">
@@ -130,7 +122,7 @@ export async function POST(req: Request) {
                   Visit Comicspell
                 </a>
                 <p style="margin:24px 0 0;padding-top:16px;border-top:1px solid #1f2937;font-size:12px;color:#64748b;">
-                  Subscribed as ${escapeHtml(email)} · You can update your topics anytime by resubmitting on the site.
+                  Subscribed as ${escapeHtml(email)} · You can update your topics anytime by resubmitting on the site. · <a href="${unsubscribeUrl(subscriber.unsubscribe_token)}" style="color:#94a3b8;">Unsubscribe</a>
                 </p>
               </div>
             </div>

@@ -1,4 +1,5 @@
 import { categories } from '@/lib/categories';
+import { escapeHtml } from '@/lib/escape-html';
 import { SITE_URL, SOCIAL_LINKS } from '@/lib/site';
 
 const LIME = '#b5ff32';
@@ -28,15 +29,6 @@ const SOCIALS = [
   ['YouTube', SOCIAL_LINKS.youtube],
   ['LinkedIn', SOCIAL_LINKS.linkedin],
 ];
-
-function escapeHtml(value: string) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
 
 // Names come from whoever signs up, and mail apps turn anything like a web address
 // into a link, so only plain names are greeted.
