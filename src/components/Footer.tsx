@@ -114,7 +114,7 @@ export default function Footer() {
               className="inline-flex flex-col items-center gap-1.5 rounded-xl shadow-[0_0_24px_rgba(181,255,66,0.16)] hover:scale-[1.02] transition cursor-pointer"
             >
               <img
-                src="/icon.svg"
+                src="/logo.svg"
                 alt="Comicspell"
                 className="h-14 w-auto object-contain rounded-lg"
               />

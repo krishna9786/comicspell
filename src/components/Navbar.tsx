@@ -53,7 +53,7 @@ export default function Navbar() {
           <div className="absolute left-1/2 transform -translate-x-1/2 z-10 h-full flex items-center">
             <Link href="/" onClick={handleReload} className="cursor-pointer h-full flex items-center">
               <img
-                src="/icon.svg"
+                src="/logo.svg"
                 alt="Comicspell"
                 className="h-16 sm:h-[64px] w-auto object-contain"
               />
@@ -149,7 +149,7 @@ export default function Navbar() {
             <div className="flex items-center justify-between px-6 py-5 border-b border-zinc-800">
               <div className="flex items-center space-x-3">
                 <img
-                  src="/icon.svg"
+                  src="/logo.svg"
                   alt="Comicspell"
                   className="h-9 w-auto object-contain rounded"
                 />
