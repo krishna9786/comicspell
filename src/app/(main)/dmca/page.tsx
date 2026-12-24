@@ -44,8 +44,7 @@ export default function DmcaPolicyPage() {
         <p>
           If you believe that your work has been copied in a way that constitutes 
           copyright infringement, please send your notice of infringement by email to the 
-          address below. We are based in Mumbai, India, and look at notices from every country, 
-          even if they do not follow the DMCA format:
+          address below. We look at notices from every country, even if they do not follow the DMCA format:
         </p>
         <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-xl text-sm text-zinc-300 max-w-lg">
           <p className="font-bold text-white">Comicspell</p>
