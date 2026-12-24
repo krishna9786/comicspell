@@ -371,13 +371,13 @@ export default function AboutPage() {
           </p>
         </section>
 
-        {/* Contact & Location */}
+        {/* Contact */}
         <section className="space-y-4 border-t border-zinc-900 pt-8">
-          <h2 className="text-2xl font-bold text-white">Contact &amp; Location</h2>
+          <h2 className="text-2xl font-bold text-white">Contact</h2>
           <p className="text-sm text-zinc-400 leading-relaxed">
-            Have a question, feedback, or an article pitch? Reach out directly using the details below.
+            Have a question, feedback, or an article pitch? Reach out directly using the email below.
           </p>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+          <div className="pt-2">
             <div className="bg-zinc-900/60 border border-zinc-800 p-5 rounded-2xl space-y-1">
               <span className="text-[10px] uppercase font-bold tracking-widest text-[#b5ff42]">
                 Email
@@ -390,13 +390,6 @@ export default function AboutPage() {
                   contact@comicspell.com
                 </a>
               </p>
-            </div>
-
-            <div className="bg-zinc-900/60 border border-zinc-800 p-5 rounded-2xl space-y-1">
-              <span className="text-[10px] uppercase font-bold tracking-widest text-[#b5ff42]">
-                Base
-              </span>
-              <p className="text-sm font-medium text-white">Mumbai, India</p>
             </div>
           </div>
         </section>
