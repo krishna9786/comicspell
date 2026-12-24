@@ -82,8 +82,9 @@ export default function PrivacyPolicyPage() {
         <p>
           If you sign up, we store your email address and the topics you chose, and use them to send
           you a welcome email and the newsletter. Our team also gets an email about each new
-          subscriber. You can stop at any time by writing to <ContactLink />. We then remove you
-          from the list.
+          subscriber. You can stop at any time with the unsubscribe link in our newsletter emails, or
+          by writing to <ContactLink />. We then remove you from the list. We also keep a record of
+          which issues were sent to you, and delete it when you unsubscribe.
         </p>
       </LegalSection>
 
