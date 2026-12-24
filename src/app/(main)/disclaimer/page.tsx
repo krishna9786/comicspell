@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 // NOTE: The 'export default' is mandatory for Next.js App Router pages.
 export default function DisclaimerPage() {
   return (
-    <main className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 space-y-12 leading-relaxed">
+    <div className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 space-y-12 leading-relaxed">
       
       {/* Header Section */}
       <header className="space-y-4">
@@ -37,11 +37,8 @@ export default function DisclaimerPage() {
           any information on the Site or our services.
         </p>
         <p className="font-semibold text-zinc-100">
-          UNDER NO CIRCUMSTANCE SHALL WE HAVE ANY LIABILITY TO YOU FOR ANY LOSS OR DAMAGE 
-          OF ANY KIND INCURRED AS A RESULT OF THE USE OF THE SITE OR OUR SERVICES OR 
-          RELIANCE ON ANY INFORMATION PROVIDED ON THE SITE AND OUR SERVICES. YOUR USE OF 
-          THE SITE AND OUR SERVICES AND YOUR RELIANCE ON ANY INFORMATION ON THE SITE AND 
-          OUR SERVICES IS SOLELY AT YOUR OWN RISK.
+          You use the information on the Site at your own risk. As far as the law allows, 
+          we are not liable for loss or damage that results from relying on it.
         </p>
       </section>
 
@@ -52,18 +49,9 @@ export default function DisclaimerPage() {
             External Links Disclaimer
           </h2>
           <p>
-            The Site may contain (or you may be sent through the Site) links to other 
-            websites or content belonging to or originating from third parties or links 
-            to websites and features. Such external links 
-            are not investigated, monitored, or checked for accuracy, adequacy, validity, 
-            reliability, availability, or completeness by us.
-          </p>
-          <p>
-            WE DO NOT WARRANT, ENDORSE, GUARANTEE, OR ASSUME RESPONSIBILITY FOR THE 
-            ACCURACY OR RELIABILITY OF ANY INFORMATION OFFERED BY THIRD-PARTY WEBSITES 
-            LINKED THROUGH THE SITE. WE WILL NOT BE A PARTY TO OR IN ANY WAY BE RESPONSIBLE 
-            FOR MONITORING ANY TRANSACTION BETWEEN YOU AND THIRD-PARTY PROVIDERS OF 
-            PRODUCTS OR SERVICES.
+            The Site contains links to other websites. We do not control those websites and 
+            are not responsible for what they show. If a link leads to something unlawful, 
+            tell us and we will remove it.
           </p>
         </div>
 
@@ -81,30 +69,25 @@ export default function DisclaimerPage() {
             express or implied, including, but not limited to warranties of performance, 
             merchantability and fitness for a particular purpose.
           </p>
-          <p>
-            In no event will Comicspell, its related partnerships or corporations, or the 
-            partners, agents or employees thereof be liable to you or anyone else for any 
-            decision made or action taken in reliance on the information in this Site or 
-            for any consequential, special or similar damages, even if advised of the 
-            possibility of such damages.
-          </p>
         </div>
 
         <div className="space-y-4">
           <h2 className="text-2xl font-bold text-white border-l-4 border-[#b5ff42] pl-4">
-            Fair Use Disclaimer
+            Pictures and Copyright
           </h2>
           <p>
-            This Site may contain copyrighted material the use of which has not always 
-            been specifically authorized by the copyright owner. We are making such 
-            material available for criticism, comment, news reporting, teaching, 
-            scholarship, or research.
+            Our articles discuss comics, films, series and anime. Characters, titles, logos 
+            and official artwork belong to their respective owners. We are an independent site 
+            and are not connected to or endorsed by them.
           </p>
           <p>
-            We believe this constitutes a &quot;fair use&quot; of any such copyrighted material 
-            as provided for in section 107 of the United States Copyright Law. If you 
-            wish to use copyrighted material from this Site for your own purposes that 
-            go beyond fair use, you must obtain permission from the copyright owner.
+            Some pictures may be used for news, review and comment, as far as copyright law 
+            allows it. If you own a picture and want it removed or credited, write to us or 
+            see our{' '}
+            <a href="/dmca" className="text-[#b5ff42] hover:underline">
+              DMCA Policy
+            </a>
+            .
           </p>
         </div>
 
@@ -146,6 +129,6 @@ export default function DisclaimerPage() {
         </div>
       </section>
 
-    </main>
+    </div>
   );
 }

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 
 export default function DmcaPolicyPage() {
   return (
-    <main className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 space-y-12 leading-relaxed">
+    <div className="max-w-4xl mx-auto px-6 py-16 text-zinc-300 space-y-12 leading-relaxed">
       
       {/* Header Section */}
       <header className="space-y-4">
@@ -29,8 +29,8 @@ export default function DmcaPolicyPage() {
           of others and expects our users to do the same. It is our policy to respond 
           to clear notices of alleged copyright infringement that comply with the 
           United States Digital Millennium Copyright Act (&quot;DMCA&quot;) of 1998, the text 
-          of which can be found on the U.S. Copyright Office website at 
-          <a href="https://www.copyright.gov" target="_blank" rel="noopener noreferrer" className="text-[#b5ff42] hover:underline ml-1">
+          of which can be found on the U.S. Copyright Office website at{' '}
+          <a href="https://www.copyright.gov" target="_blank" rel="noopener noreferrer" className="text-[#b5ff42] hover:underline">
             https://www.copyright.gov
           </a>.
         </p>
@@ -43,7 +43,9 @@ export default function DmcaPolicyPage() {
         </p>
         <p>
           If you believe that your work has been copied in a way that constitutes 
-          copyright infringement, please send your notice of infringement by email to:
+          copyright infringement, please send your notice of infringement by email to the 
+          address below. We are based in Mumbai, India, and look at notices from every country, 
+          even if they do not follow the DMCA format:
         </p>
         <div className="bg-zinc-900 border border-zinc-800 p-6 rounded-xl text-sm text-zinc-300 max-w-lg">
           <p className="font-bold text-white">Comicspell</p>
@@ -142,6 +144,6 @@ export default function DmcaPolicyPage() {
         </div>
       </section>
 
-    </main>
+    </div>
   );
 }
