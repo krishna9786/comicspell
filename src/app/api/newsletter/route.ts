@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { TEAM_EMAIL_FROM } from '@/lib/site';
 import { sql } from '@/lib/sql';
 
 const ALLOWED_TOPICS = [
@@ -42,16 +43,25 @@ export async function POST(req: Request) {
       );
     }
 
-    await sql`
+    const [subscriber] = await sql`
       INSERT INTO newsletter_subscribers (email, topics)
       VALUES (${email}, ${topics})
       ON CONFLICT (email)
       DO UPDATE SET topics = EXCLUDED.topics
+      RETURNING (xmax = 0) AS is_new
     `;
 
-    const fromAddress =
-      process.env.RESEND_FROM_EMAIL ||
-      'Comicspell Newsletter <onboarding@resend.dev>';
+    // Only a new address gets emails, so the form can't be used to flood someone's inbox.
+    if (!subscriber.is_new) {
+      return NextResponse.json({
+        success: true,
+        email,
+        topics,
+        welcomeSent: false,
+        message: `Your topics are updated: ${topics.join(', ')}.`,
+      });
+    }
+
     const notifyEmail = process.env.NOTIFY_EMAIL || 'krishna97inbox@gmail.com';
     const topicsText = topics.join(', ');
     const topicBadgesHtml = topics
@@ -69,9 +79,9 @@ export async function POST(req: Request) {
           Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          from: fromAddress,
+          from: TEAM_EMAIL_FROM,
           to: [notifyEmail],
-          replyTo: email,
+          reply_to: email,
           subject: `New Comicspell Newsletter Subscriber: ${topicsText}`,
           text: `New subscriber: ${email}\nSelected categories: ${topicsText}`,
         }),
@@ -97,7 +107,7 @@ export async function POST(req: Request) {
           Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         },
         body: JSON.stringify({
-          from: fromAddress,
+          from: TEAM_EMAIL_FROM,
           to: [email],
           subject: 'You’re in — Welcome to the Comicspell Dispatch',
           text: [
