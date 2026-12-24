@@ -179,7 +179,7 @@ export default function Footer() {
           </div>
 
           {/* Column 2: Stay Updated with Animated Multi-Select & Confirmation (Span 4) */}
-          <div className="relative overflow-hidden md:col-span-4 bg-zinc-900/45 border border-zinc-800/90 hover:border-zinc-700/90 transition-colors p-6 rounded-2xl">
+          <div className="relative overflow-clip md:col-span-4 bg-zinc-900/45 border border-zinc-800/90 hover:border-zinc-700/90 transition-colors p-6 rounded-2xl">
             <div
               aria-hidden="true"
               className="pointer-events-none -top-16 -right-16 absolute h-36 w-36 rounded-full bg-[#b5ff42]/10 blur-2xl"
