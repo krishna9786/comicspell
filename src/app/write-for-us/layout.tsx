@@ -20,6 +20,10 @@ export default function WriteForUsLayout({
         </Link>
 
         <div className="flex items-center gap-4 font-medium text-zinc-300">
+          <Link href="/write-for-us/my-articles" className="hover:text-[#b5ff42] transition">
+            <span className="sm:hidden">Articles</span>
+            <span className="hidden sm:inline">My articles</span>
+          </Link>
           <Link
             href="/write-for-us/formatting"
             target="_blank"
