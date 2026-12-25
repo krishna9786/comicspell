@@ -36,7 +36,8 @@ export async function updateStatus(formData: FormData) {
     formData.get('postId'),
   ]);
 
-  revalidatePath(ADMIN_PATH);
+  // The article's own page and every list it is in, and this admin page.
+  revalidatePath('/', 'layout');
 }
 
 export async function savePost(formData: FormData): Promise<{ error?: string }> {
@@ -91,6 +92,7 @@ export async function savePost(formData: FormData): Promise<{ error?: string }> 
     }
   }
 
-  revalidatePath(ADMIN_PATH);
+  // The article's own page and every list it is in, and this admin page.
+  revalidatePath('/', 'layout');
   redirect(`${ADMIN_PATH}?tab=all`);
 }

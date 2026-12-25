@@ -1,4 +1,5 @@
 // src/app/api/profiles/[slug]/route.ts
+import { revalidatePath } from 'next/cache';
 import { NextRequest, NextResponse } from 'next/server';
 import { sql } from '@/lib/sql';
 import { auth, currentUser } from '@clerk/nextjs/server';
@@ -248,6 +249,8 @@ export async function POST(
       return NextResponse.json({ error: 'This is not your profile' }, { status: 403 });
     }
 
+    // Articles link to their writer's page, whose address may be new.
+    revalidatePath('/', 'layout');
     return NextResponse.json({
       slug: saved.slug,
       displayName: saved.display_name,

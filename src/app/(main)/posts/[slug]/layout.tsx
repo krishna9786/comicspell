@@ -1,39 +1,12 @@
-import { cache } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import {
-  articleJsonLd,
-  articlePath,
-  searchDescription,
-  type SearchArticle,
-} from '@/lib/article-seo';
-import { findPublishedArticle } from '@/lib/posts';
-import { getWriterPages } from '@/lib/profiles';
+import { articleJsonLd, articlePath, searchDescription } from '@/lib/article-seo';
+import { findAuthorSlug, findPublishedArticle } from '@/lib/posts';
 
 type Props = { children: React.ReactNode; params: Promise<{ slug: string }> };
 
-// Shared by the metadata and the layout, so each visit looks the article up once.
-// undefined means the database didn't answer, which must not look like a missing article.
-const getPost = cache(async (slug: string) => {
-  try {
-    return await findPublishedArticle(slug);
-  } catch (error) {
-    console.error('Failed to look up the article for its page title:', error);
-    return undefined;
-  }
-});
-
-async function findAuthorSlug(post: SearchArticle & { clerk_id: string }) {
-  try {
-    return (await getWriterPages()).get(post.clerk_id) ?? null;
-  } catch (error) {
-    console.error('Failed to find the author page:', error);
-    return null;
-  }
-}
-
 export async function generateMetadata({ params }: Omit<Props, 'children'>): Promise<Metadata> {
-  const post = await getPost((await params).slug);
+  const post = await findPublishedArticle((await params).slug);
   if (!post) return {};
 
   const url = articlePath(post.slug);
@@ -59,11 +32,10 @@ export async function generateMetadata({ params }: Omit<Props, 'children'>): Pro
 }
 
 export default async function ArticleLayout({ children, params }: Props) {
-  const post = await getPost((await params).slug);
-  if (post === null) notFound();
-  if (!post) return children;
+  const post = await findPublishedArticle((await params).slug);
+  if (!post) notFound();
 
-  const jsonLd = articleJsonLd(post, await findAuthorSlug(post));
+  const jsonLd = articleJsonLd(post, await findAuthorSlug(post.clerk_id));
   return (
     <>
       <script
