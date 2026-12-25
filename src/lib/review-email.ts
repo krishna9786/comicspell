@@ -118,3 +118,20 @@ export function reviewEmail(details: ReviewEmail) {
 
   return { subject, html, text };
 }
+
+/** Tells the team that an article went live without a person reading it. */
+export function liveNotice(
+  post: { title: string; slug: string; author: string | null },
+  score: number
+) {
+  return {
+    subject: `Published automatically: ${post.title}`,
+    text: [
+      `“${post.title}” by ${post.author || 'a writer'} scored ${score} out of 100 and is now live.`,
+      '',
+      `Read it: ${SITE_URL}${articlePath(post.slug)}`,
+      '',
+      'If something is wrong with it, press “Move to Draft” in Admin to take it off the site.',
+    ].join('\n'),
+  };
+}

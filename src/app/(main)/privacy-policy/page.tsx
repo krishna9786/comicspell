@@ -69,12 +69,12 @@ export default function PrivacyPolicyPage() {
             reactions. Your saved articles are shown only to you.
           </li>
           <li>
-            <Term>Article check:</Term> when you send an article for review, an automatic check reads
-            its text and pictures. It looks for copied text, broken rules and signs of AI writing, and
-            gives a score. An article with a high score can go live automatically, and one with a lower
-            score comes back to you with suggestions. The check can be wrong. You can always ask for a
-            person to decide by writing to <ContactLink />. We store the result with the article. Your
-            name and email address are not sent to the check, unless you wrote them in the article.
+            <Term>Article check:</Term> when you send an article for review, an automatic check looks
+            for copied text, broken rules and missing parts, and gives a score. It searches Wikipedia
+            for some of the article&apos;s sentences, without your name. An article with a high score
+            can go live automatically, and one with a lower score comes back to you with suggestions.
+            The check can be wrong. You can always ask for a person to decide by writing to{' '}
+            <ContactLink />. We store the result with the article.
           </li>
           <li>
             <Term>Images you upload:</Term> these are stored with Vercel. Anyone who has an
@@ -142,10 +142,6 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <Term>Clerk</Term> runs accounts and sign-in.
-          </li>
-          <li>
-            <Term>Anthropic</Term> provides the AI that checks articles, in the United States. To find
-            copied text, it also searches the web for sentences from the article.
           </li>
           <li>
             <Term>Resend</Term> sends our emails, including job applications to our inbox.

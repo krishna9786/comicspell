@@ -1,4 +1,4 @@
-import { PUBLISH_FROM, REWORK_BELOW, SCORE_PARTS, changesFor } from '@/lib/review-score';
+import { PUBLISH_FROM, REWORK_BELOW, changesFor } from '@/lib/review-score';
 import type { Review } from '@/lib/review-status';
 
 const scoreColor = (score: number) =>
@@ -29,7 +29,7 @@ function List({ title, items }: { title: string; items: string[] }) {
 /** What the automatic check found, for the admin. */
 export default function ReviewPanel({ review }: { review: Review }) {
   if (review.state === 'running') {
-    return <p className="text-sm text-zinc-300">Checking this article. This takes a few minutes.</p>;
+    return <p className="text-sm text-zinc-300">Checking this article. This takes a moment.</p>;
   }
   if (review.state === 'failed' || !review.report || review.score === null) {
     return (
@@ -50,20 +50,9 @@ export default function ReviewPanel({ review }: { review: Review }) {
         )}
       </summary>
       <div className="mt-3 space-y-3">
-        <p className="flex flex-wrap gap-x-5 gap-y-1">
-          {SCORE_PARTS.map(({ key, label }) => (
-            <span key={key}>
-              {label}: <strong className={scoreColor(report[key])}>{report[key]}</strong>
-            </span>
-          ))}
-        </p>
         <List title="Why you should look" items={report.holds} />
         <List title="What to add" items={add} />
         <List title="What to change or remove" items={remove} />
-        <List
-          title={`Signs of AI text: ${report.ai_signs.level} (a guess, often wrong)`}
-          items={report.ai_signs.reasons}
-        />
         <List title="What is good" items={report.strengths} />
       </div>
     </details>

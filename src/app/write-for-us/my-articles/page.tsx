@@ -89,7 +89,7 @@ function ArticleRow({ article }: { article: OwnArticle }) {
           <h2 className="text-lg font-bold leading-snug text-white wrap-anywhere">{article.title}</h2>
           <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-sm text-zinc-300">
             <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${chip}`}>{label}</span>
-            {isChecking ? 'Our automatic check is reading it. This takes a few minutes.' : note}
+            {isChecking ? 'Our automatic check is reading it. This takes a moment.' : note}
           </p>
           <p className="text-xs text-zinc-400">
             {category || 'No category yet'}

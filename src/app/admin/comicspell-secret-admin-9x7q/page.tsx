@@ -11,7 +11,6 @@ import CoverNote from '@/components/admin/CoverNote';
 import ReviewPanel from '@/components/admin/ReviewPanel';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
-import { isReviewOn } from '@/lib/article-review';
 import { IS_WRITER_DRAFT, NEEDS_CHANGES } from '@/lib/drafts';
 import { LATEST_REVIEW, type Review } from '@/lib/review-status';
 import type { Post } from '@/lib/types';
@@ -22,8 +21,8 @@ const WriteForUsClient = dynamic(() => import('@/components/WriteForUsClient'));
 
 const NewsletterComposer = dynamic(() => import('@/components/admin/NewsletterComposer'));
 
-// Sending an issue to the whole list and checking an article take a while.
-export const maxDuration = 300;
+// Sending an issue to the whole list takes a while.
+export const maxDuration = 60;
 
 const PAGE_SIZE = 50;
 
@@ -209,18 +208,12 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
     query(`SELECT COUNT(*)::int AS total FROM posts ${where}`),
   ]);
   const posts: ListedPost[] = list.rows;
-  const canCheck = isReviewOn();
   const total: number = count.rows[0].total;
 
   return (
     <>
       <p className="text-xs text-zinc-400 font-mono">{total} entries found</p>
       <RefreshWhile active={posts.some((post) => post.review?.state === 'running')} />
-      {!canCheck && (
-        <p className="rounded-xl border border-yellow-400/40 p-4 text-sm text-yellow-400">
-          The automatic check is off, because ANTHROPIC_API_KEY is not set. Articles wait here for you.
-        </p>
-      )}
 
       <div className="space-y-4">
         {posts.length === 0 ? (
@@ -248,7 +241,7 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
                     ✏️ Edit Article
                   </Link>
 
-                  {canCheck && !post.is_writer_draft && post.review?.state !== 'running' && (
+                  {!post.is_writer_draft && post.review?.state !== 'running' && (
                     <form action={checkArticle}>
                       <input type="hidden" name="postId" value={post.id} />
                       <button

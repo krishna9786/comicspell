@@ -12,7 +12,7 @@ export interface Review {
 /** SQL: the newest check of each post `p`, as JSON. One that never finished has failed. */
 export const LATEST_REVIEW = `(
   SELECT json_build_object(
-    'state', CASE WHEN r.state = 'running' AND r.created_at < NOW() - INTERVAL '6 minutes'
+    'state', CASE WHEN r.state = 'running' AND r.created_at < NOW() - INTERVAL '2 minutes'
                   THEN 'failed' ELSE r.state END,
     'score', r.score, 'decision', r.decision, 'applied', r.applied, 'emailed', r.emailed,
     'report', r.report)

@@ -25,8 +25,8 @@ import {
 import { getWriterPages, getWriterProfile } from '@/lib/profiles';
 import { toSlug } from '@/lib/slug';
 
-// The automatic check goes on after the answer is sent, for a few minutes.
-export const maxDuration = 300;
+// The automatic check goes on after the answer is sent.
+export const maxDuration = 60;
 
 // GET: the latest posts, or ?slug=, ?category=, ?author=, and ?all=true for the admin.
 // With ?page=, one page of all posts or of a category, as { posts, total }.

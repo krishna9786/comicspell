@@ -2,38 +2,31 @@ import 'server-only';
 import { createClerkClient } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import sanitizeHtml from 'sanitize-html';
+import { checkText, sentencesToSearch, sharedPart } from '@/lib/article-rules';
 import { articlePath } from '@/lib/article-seo';
-import { askReviewer, isBadRequest } from '@/lib/ask-reviewer';
 import { cleanArticleHtml } from '@/lib/clean-article-html';
-import { coverSrc } from '@/lib/cover';
 import { query } from '@/lib/db';
 import { APPROVED, IN_REVIEW, NEEDS_CHANGES } from '@/lib/drafts';
-import { reviewEmail } from '@/lib/review-email';
+import { liveNotice, reviewEmail } from '@/lib/review-email';
 import { reviewCover } from '@/lib/image-check';
-import { judge, sharedPart, type Decision, type Report } from '@/lib/review-score';
-import { SITE_URL, TEAM_EMAIL_FROM } from '@/lib/site';
+import { judge, type Decision, type Report } from '@/lib/review-score';
+import { CONTACT_EMAIL, SITE_URL, TEAM_EMAIL_FROM } from '@/lib/site';
 
-// Vercel stops the work after 300 seconds; this leaves time to save the result.
-const TIME_LIMIT_MS = 270_000;
-/** Each check costs money, so a writer gets this many a day. More wait for the admin. */
-const CHECKS_PER_DAY = 5;
-const MAX_PICTURES = 8;
+/** Stops endless trying. Further articles that day wait for the admin. */
+const CHECKS_PER_DAY = 10;
 const MAX_LENGTH = 100_000;
 /** From here on an article counts as a copy of another one on the site. */
 const TOO_MUCH_SHARED = 0.2;
 
-export const isReviewOn = () => Boolean(process.env.ANTHROPIC_API_KEY);
-
 /** Marks a check as started. Null if there is none to run; the article then waits for the admin. */
 export async function startReview(postId: number, sentByWriter: boolean): Promise<number | null> {
-  if (!isReviewOn()) return null;
   const res = await query(
     `INSERT INTO article_reviews (post_id, sent_by_writer)
      SELECT p.id, $2 FROM posts p
      WHERE p.id = $1
        AND NOT EXISTS (
          SELECT 1 FROM article_reviews r WHERE r.post_id = p.id AND r.state = 'running'
-           AND r.created_at > NOW() - INTERVAL '6 minutes')
+           AND r.created_at > NOW() - INTERVAL '2 minutes')
        AND (NOT $2 OR (
          SELECT COUNT(*) FROM article_reviews r JOIN posts o ON o.id = r.post_id
          WHERE o.clerk_id = p.clerk_id AND r.sent_by_writer
@@ -56,34 +49,46 @@ export async function runReview(reviewId: number, postId: number) {
   }
 }
 
-// Only what a reader sees and where links go; no styling and no pictures inside the text.
-const forReviewer = (html: string) =>
-  sanitizeHtml(html, {
-    allowedTags: ['h1', 'h2', 'h3', 'h4', 'p', 'a', 'b', 'strong', 'em', 'i', 'blockquote', 'ul',
-      'ol', 'li', 'table', 'tr', 'td', 'th', 'br', 'div', 'img'],
-    allowedAttributes: { a: ['href'], img: ['src', 'alt'], div: ['data-neon-quote', 'data-spoiler-box'] },
-    allowedSchemesByTag: { img: ['http', 'https'] },
-  });
-
 const plainText = (html: string) =>
-  sanitizeHtml(html.replace(/<(?=\/?(p|div|h\d|li|td|th|tr|br|blockquote)\b)/gi, ' <'), {
-    allowedTags: [],
-    allowedAttributes: {},
-  });
+  sanitizeHtml(
+    // Each block on a line of its own; the closing tag of the site's own line is no text.
+    html
+      .replace(/<p[^>]*data-ending-tag="true"[\s\S]*?<\/p>/gi, '')
+      .replace(/<(?=\/?(p|div|h\d|li|td|th|tr|br|blockquote)\b)/gi, '\n<'),
+    { allowedTags: [], allowedAttributes: {}, textFilter: (text) => text }
+  )
+    .replaceAll('&amp;', '&')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('\u00a0', ' ');
 
-/** The pictures the reviewer can look at, and whether that is all of them. */
-export function findPictures(cover: string | null, html: string) {
-  const sources = [...html.matchAll(/<img\b[^>]*?\ssrc="([^"]*)"/gi)].map((m) =>
-    m[1].replaceAll('&amp;', '&')
-  );
-  if (cover) sources.unshift(cover);
-  const urls = sources.map((src) => URL.parse(coverSrc(src), SITE_URL)?.href ?? '');
-  const readable = [...new Set(urls)].filter(
-    (url) => url.startsWith('https://') && !/\.(avif|svg)$/i.test(new URL(url).pathname)
-  );
-  const pictures = readable.slice(0, MAX_PICTURES);
-  const others = /<(video|audio|source|picture)\b|\ssrcset=/i.test(html);
-  return { pictures, all: !others && urls.every((url) => pictures.includes(url)) };
+const WIKIPEDIA = 'https://en.wikipedia.org/w/api.php';
+
+/** The Wikipedia pages that hold the same words, for some of the article's sentences. */
+async function findOnWikipedia(text: string) {
+  const signal = AbortSignal.timeout(20_000);
+  const found: { sentence: string; page: string }[] = [];
+  // One after the other, as Wikipedia asks of programs.
+  for (const { sentence, phrase } of sentencesToSearch(text)) {
+    const search = new URLSearchParams({
+      action: 'query',
+      list: 'search',
+      srsearch: `"${phrase}"`,
+      srlimit: '1',
+      format: 'json',
+    });
+    const res = await fetch(`${WIKIPEDIA}?${search}`, {
+      headers: { 'User-Agent': 'article-check/1.0' },
+      cache: 'no-store',
+      signal,
+    });
+    if (!res.ok) throw new Error(`Wikipedia answered ${res.status}`);
+    const data = await res.json();
+    if (!data.query) throw new Error('Wikipedia gave no answer');
+    const page = data.query.search[0]?.title;
+    if (page) found.push({ sentence, page });
+  }
+  return found;
 }
 
 async function review(reviewId: number, postId: number) {
@@ -101,17 +106,9 @@ async function review(reviewId: number, postId: number) {
   if (html.length > MAX_LENGTH) throw new Error('The article is too long to check');
   const text = plainText(html);
 
-  const holds: string[] = [];
+  const check = checkText({ title: post.title, html, text });
   if (post.published_on && post.status !== 'published') {
-    holds.push('It was live before and was taken down.');
-  }
-  // Not part of the score: a picture may only go live by itself if nothing is wrong with it.
-  const cover = await reviewCover(post.image_url, post.image_credit);
-  const coverFixes = cover.findings.filter((f) => f.level === 'fix').map((f) => f.message);
-  if (!post.image_url) coverFixes.push('Add a cover picture and say who made it.');
-  if (cover.verdict === 'hold') holds.push(...cover.findings.map((f) => `Cover: ${f.message}`));
-  if (/style="[^"]*(display:\s*none|visibility:\s*hidden|opacity:\s*0(?![.\d])|font-size:\s*0)/i.test(html)) {
-    holds.push('It contains hidden text.');
+    check.holds.push('It was live before and was taken down.');
   }
 
   const others = await query(
@@ -119,36 +116,45 @@ async function review(reviewId: number, postId: number) {
     [postId]
   );
   const copyOf = others.rows.find(
-    (other) => sharedPart(text, plainText(other.content)) >= TOO_MUCH_SHARED
+    (other) => sharedPart(text, plainText(cleanArticleHtml(other.content))) >= TOO_MUCH_SHARED
   );
-
-  const article = {
-    title: post.title,
-    description: post.short_description ?? '',
-    category: post.category ?? '',
-    imageCredit: post.image_credit ?? '',
-    hasCover: Boolean(post.image_url),
-    html: forReviewer(html),
-  };
-  const { pictures, all } = findPictures(post.image_url, html);
-  let picturesChecked = all;
-  const signal = AbortSignal.timeout(TIME_LIMIT_MS);
-  const findings = await askReviewer(article, pictures, signal).catch((error) => {
-    // One picture that can't be opened fails the whole request.
-    if (!isBadRequest(error) || pictures.length === 0) throw error;
-    picturesChecked = false;
-    return askReviewer(article, [], signal);
-  });
-  if (!picturesChecked) holds.push('Not every picture or video could be checked.');
   if (copyOf) {
-    findings.policy_problems.push({
-      rule: 'Copied from this site',
+    check.problems.push({
+      action: 'change',
+      points: 41,
       serious: true,
-      fix: `Large parts are the same as “${copyOf.title}”, which is already on Comicspell (${SITE_URL}${articlePath(copyOf.slug)}). Write them in your own words.`,
+      message: `Large parts are the same as “${copyOf.title}”, which is already on Comicspell (${SITE_URL}${articlePath(copyOf.slug)}). Write them in your own words.`,
     });
   }
 
-  const { score, decision, report } = judge(findings, text, holds, coverFixes);
+  try {
+    const copied = await findOnWikipedia(text);
+    copied.forEach(({ sentence, page }) =>
+      check.problems.push({
+        action: 'change',
+        points: 15,
+        // One sentence can be chance.
+        serious: copied.length > 1,
+        message: `This sentence is also in the Wikipedia article “${page}”. Put it in your own words, or mark it as a quote: “${sentence}”`,
+      })
+    );
+  } catch (error) {
+    console.error('Failed to search Wikipedia:', error);
+    check.holds.push('Wikipedia could not be searched for copied sentences.');
+  }
+
+  // Not part of the score: a picture may only go live by itself if nothing is wrong with it.
+  const cover = await reviewCover(post.image_url, post.image_credit);
+  const coverFixes = cover.findings.filter((f) => f.level === 'fix').map((f) => f.message);
+  if (!post.image_url) coverFixes.push('Add a cover picture and say who made it.');
+  if (cover.verdict === 'hold') {
+    check.holds.push(...cover.findings.map((f) => `Cover: ${f.message}`));
+  }
+  if (/<(img|video|audio|source|picture)\b/i.test(html)) {
+    check.holds.push('It has pictures or videos inside the text, which the check can’t look at.');
+  }
+
+  const { score, decision, report } = judge(check, coverFixes);
 
   // In one step, so an article is never moved without its reasons. If someone changed or
   // published it during the check, the result is kept but the article is left alone.
@@ -173,7 +179,12 @@ async function review(reviewId: number, postId: number) {
     [reviewId, score, decision, JSON.stringify(report), postId, post.version]
   );
   if (!saved.rows[0]?.applied) return;
-  if (decision === 'publish') revalidatePath('/', 'layout');
+  if (decision === 'publish') {
+    revalidatePath('/', 'layout');
+    await sendEmail(`article-live/${reviewId}`, CONTACT_EMAIL, liveNotice(post, score)).catch((e) =>
+      console.error('Failed to tell the admin about a published article:', e)
+    );
+  }
 
   try {
     await sendResult(reviewId, post, score, decision, report);
@@ -196,18 +207,26 @@ async function sendResult(
   const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId);
   if (primary?.verification?.status !== 'verified') throw new Error('The writer has no email');
 
+  await sendEmail(
+    `article-review/${reviewId}`,
+    primary.emailAddress,
+    reviewEmail({ firstName: user.firstName, post, score, decision, report })
+  );
+}
+
+async function sendEmail(
+  key: string,
+  to: string,
+  email: { subject: string; text: string; html?: string }
+) {
   const res = await fetch('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
-      'Idempotency-Key': `article-review/${reviewId}`,
+      'Idempotency-Key': key,
     },
-    body: JSON.stringify({
-      from: TEAM_EMAIL_FROM,
-      to: [primary.emailAddress],
-      ...reviewEmail({ firstName: user.firstName, post, score, decision, report }),
-    }),
+    body: JSON.stringify({ from: TEAM_EMAIL_FROM, to: [to], ...email }),
   });
   if (!res.ok) throw new Error(`Resend ${res.status}: ${(await res.text()).slice(0, 300)}`);
 }

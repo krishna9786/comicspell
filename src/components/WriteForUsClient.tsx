@@ -1072,7 +1072,7 @@ export default function WriteForUsPortal({
           <h2 className="text-2xl font-extrabold text-white">{isBeingChecked ? 'Your article is being checked' : 'Your article is with our editors'}</h2>
           <p className="max-w-md text-sm leading-relaxed text-zinc-300">
             {isBeingChecked
-              ? 'An automatic check is reading it now, which takes a few minutes. We will email you the result. If it is good, it goes live. If not, we tell you what to improve.'
+              ? 'An automatic check is reading it now. We will email you the result. If it is good, it goes live. If not, we tell you what to improve.'
               : 'They will check it for original writing and our rules. Once approved, it goes live and shows on your profile.'}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
