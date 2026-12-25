@@ -13,15 +13,28 @@ import React, {
 import { unstable_rethrow } from 'next/navigation';
 import CoverPanel from '@/components/write/CoverPanel';
 import CategoryPicker from '@/components/write/CategoryPicker';
+import {
+  CollagePanel,
+  FansPanel,
+  photoProblem,
+  usePictureUpload,
+} from '@/components/write/PicturePanels';
 import InspirationQuote from '@/components/write/InspirationQuote';
 import WriterHero from '@/components/write/WriterHero';
 import { useCover } from '@/components/write/use-cover';
 import styles from '@/components/write/write.module.css';
+import {
+  MAX_COLLAGE_PHOTOS,
+  MAX_FAN_POSTS,
+  collageHtml,
+  fanPostProblem,
+  fansHtml,
+  splitParts,
+} from '@/lib/article-parts';
 import { ARTICLE_HTML_STYLES } from '@/lib/article-styles';
 import { categoryForFandom, categoryMood } from '@/lib/editor-categories';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
 import { MAX_DESCRIPTION, describeArticle } from '@/lib/short-description';
-import { uploadImage } from '@/lib/upload-image';
 import { getEmbedVideoUrl } from '@/lib/video';
 import type { Post, WriterProfile } from '@/lib/types';
 
@@ -134,7 +147,8 @@ export default function WriteForUsPortal({
   const collageInputRef = useRef<HTMLInputElement | null>(null);
   const toolbarRef = useRef<HTMLDivElement | null>(null);
 
-  const seedContent = initialPost?.content || '';
+  const saved = useMemo(() => splitParts(initialPost?.content || ''), [initialPost?.content]);
+  const seedContent = saved.text;
 
   const initialHtml = (() => {
     const raw = /<[a-z][\s\S]*>/i.test(seedContent)
@@ -189,9 +203,10 @@ export default function WriteForUsPortal({
   const [videoUrl, setVideoUrl] = useState<string>('');
   const [showVideoInput, setShowVideoInput] = useState<boolean>(false);
 
-  // Collage images (up to 7)
-  const [collageImages, setCollageImages] = useState<string[]>([]);
-  const [isUploadingCollage, setIsUploadingCollage] = useState<boolean>(false);
+  // The optional picture parts, which go below the text
+  const [photos, setPhotos] = useState(saved.photos);
+  const [fanPosts, setFanPosts] = useState(saved.fans);
+  const [showFans, setShowFans] = useState(saved.fans.length > 0);
 
   // Link insertion state ("Link - reddit")
   const [showLinkBox, setShowLinkBox] = useState<boolean>(false);
@@ -215,6 +230,7 @@ export default function WriteForUsPortal({
 
   const [notice, setNotice] = useState<string>('');
   const cover = useCover(initialPost, setNotice);
+  const pictureUpload = usePictureUpload(setNotice);
   const [isSent, setIsSent] = useState(false);
   const [isBeingChecked, setIsBeingChecked] = useState(false);
   const [isDraftSaved, setIsDraftSaved] = useState(false);
@@ -755,46 +771,17 @@ export default function WriteForUsPortal({
     syncEditorState();
   };
 
-  const uploadSingleFile = async (file: File): Promise<string | null> => {
-    const { url, error } = await uploadImage(file);
-    if (url) return url;
-    setNotice(error ?? 'The image could not be uploaded.');
-    return null;
-  };
-
-  const handleCollageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const addPhotos = (files: File[]) => {
     closeAllDropdowns();
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    const remaining = 7 - collageImages.length;
-    if (remaining <= 0) {
-      setNotice('You can add up to 7 images in a collage.');
-      e.target.value = '';
-      return;
-    }
-
-    const selectedFiles = files.slice(0, remaining);
-    setNotice(
-      files.length > remaining ? 'Only the first 7 images were added to the collage.' : ''
+    pictureUpload.upload(files, MAX_COLLAGE_PHOTOS - photos.length, (picture) =>
+      setPhotos((prev) => [...prev, { ...picture, credit: '' }])
     );
-    setIsUploadingCollage(true);
-    try {
-      const added: string[] = [];
-      for (const file of selectedFiles) {
-        const uploaded = await uploadSingleFile(file);
-        if (uploaded) added.push(uploaded);
-      }
-      setCollageImages((prev) => [...prev, ...added]);
-    } finally {
-      setIsUploadingCollage(false);
-      e.target.value = '';
-    }
   };
 
-  const removeCollageImage = (idx: number) => {
-    setCollageImages((prev) => prev.filter((_, i) => i !== idx));
-  };
+  const addFanPosts = (files: File[]) =>
+    pictureUpload.upload(files, MAX_FAN_POSTS - fanPosts.length, (picture) =>
+      setFanPosts((prev) => [...prev, { ...picture, url: '', name: '' }])
+    );
 
   const handleEditorFocus = () => {
     closeAllDropdowns();
@@ -879,20 +866,9 @@ export default function WriteForUsPortal({
     }
   };
 
-  // The posts table has no video or collage columns, so keep them in the article body.
+  // The posts table has no columns for these, so keep them in the article body.
   const buildMediaHtml = (): string => {
     const wrapper = document.createElement('div');
-    if (collageImages.length > 0) {
-      const collage = document.createElement('div');
-      collage.setAttribute('data-collage', 'true');
-      collageImages.forEach((src, i) => {
-        const img = document.createElement('img');
-        img.src = src;
-        img.alt = `Collage image ${i + 1}`;
-        collage.appendChild(img);
-      });
-      wrapper.appendChild(collage);
-    }
     if (getEmbedVideoUrl(videoUrl)) {
       const p = document.createElement('p');
       const link = document.createElement('a');
@@ -901,7 +877,7 @@ export default function WriteForUsPortal({
       p.appendChild(link);
       wrapper.appendChild(p);
     }
-    return wrapper.innerHTML;
+    return collageHtml(photos) + wrapper.innerHTML + fansHtml(fanPosts);
   };
 
   const buildFinalHtml = (mediaHtml = ''): string => {
@@ -912,7 +888,7 @@ export default function WriteForUsPortal({
   };
 
   const handleOpenFullPreview = () => {
-    const finalizedHtml = buildFinalHtml();
+    const finalizedHtml = buildFinalHtml(collageHtml(photos) + fansHtml(fanPosts));
 
     const payload = {
       title: postTitle || 'Untitled Article',
@@ -921,7 +897,6 @@ export default function WriteForUsPortal({
       imageUrl: cover.address(cover.uploadedUrl || cover.preview),
       imageCredit: cover.credit,
       videoUrl,
-      collageImages,
       createdAt: new Date().toISOString(),
     };
 
@@ -961,6 +936,19 @@ export default function WriteForUsPortal({
     if (writer && !isDraft && imageProblem) {
       setNotice(`Featured image: ${imageProblem.message}`);
       return;
+    }
+
+    if (!isDraft) {
+      const fanProblem = fanPosts.map(fanPostProblem).find(Boolean);
+      if (fanProblem) {
+        setNotice(`What fans are saying: ${fanProblem}`);
+        return;
+      }
+      const creditProblem = writer && photos.map(photoProblem).find(Boolean);
+      if (creditProblem) {
+        setNotice(`Collage: ${creditProblem}`);
+        return;
+      }
     }
     setNotice('');
 
@@ -1017,20 +1005,15 @@ export default function WriteForUsPortal({
         setOwnDescription(null);
         setVideoUrl('');
         setShowVideoInput(false);
-        setCollageImages([]);
+        setPhotos([]);
+        setFanPosts([]);
+        setShowFans(false);
         setIsEditorExpanded(false);
         savedRangeRef.current = null;
         setIsBeingChecked(Boolean(result.checking));
         setIsSent(true);
       }
     }
-  };
-
-  const getCollageLayoutClass = (count: number) => {
-    if (count === 1) return 'grid-cols-1';
-    if (count === 2) return 'grid-cols-2';
-    if (count === 4) return 'grid-cols-2';
-    return 'grid-cols-2 sm:grid-cols-3';
   };
 
   const embedSrc = getEmbedVideoUrl(videoUrl);
@@ -1315,7 +1298,7 @@ export default function WriteForUsPortal({
                   <div className="relative">
                     <button
                       type="button"
-                      disabled={isUploadingCollage}
+                      disabled={pictureUpload.isUploading}
                       aria-haspopup="menu"
                       aria-expanded={insertMenuOpen}
                       onClick={() => {
@@ -1325,11 +1308,11 @@ export default function WriteForUsPortal({
                       }}
                       className={`${toolClass(false)} font-semibold`}
                     >
-                      {isUploadingCollage ? 'Uploading…' : 'Insert ▾'}
+                      {pictureUpload.isUploading ? 'Uploading…' : 'Insert ▾'}
                     </button>
 
                     {insertMenuOpen && (
-                      <div className={`${MENU} right-0 sm:right-auto sm:left-0 w-44`}>
+                      <div className={`${MENU} right-0 sm:right-auto sm:left-0 w-52`}>
                         <button
                           type="button"
                           onClick={() => {
@@ -1338,7 +1321,17 @@ export default function WriteForUsPortal({
                           }}
                           className={MENU_ITEM}
                         >
-                          Images
+                          Image collage
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            closeAllDropdowns();
+                            setShowFans(true);
+                          }}
+                          className={MENU_ITEM}
+                        >
+                          What fans are saying
                         </button>
                         <button
                           type="button"
@@ -1380,7 +1373,11 @@ export default function WriteForUsPortal({
                     accept="image/*"
                     multiple
                     aria-label="Collage images"
-                    onChange={handleCollageUpload}
+                    onChange={(e) => {
+                      const files = Array.from(e.target.files ?? []);
+                      e.target.value = '';
+                      if (files.length > 0) addPhotos(files);
+                    }}
                     className="hidden"
                   />
 
@@ -1537,34 +1534,14 @@ export default function WriteForUsPortal({
                   />
                 </div>
 
-                {collageImages.length > 0 && (
-                  <div className="space-y-2 border-t border-zinc-800 px-4 py-3">
-                    <p className="text-sm font-bold text-white">
-                      Collage ({collageImages.length} of 7)
-                    </p>
-                    <div className={`grid ${getCollageLayoutClass(collageImages.length)} gap-2.5`}>
-                      {collageImages.map((src, i) => (
-                        <div
-                          key={src}
-                          className="relative aspect-video overflow-hidden rounded-xl border border-zinc-800 bg-black"
-                        >
-                          <img
-                            src={src}
-                            alt={`Collage image ${i + 1}`}
-                            className="h-full w-full object-cover"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => removeCollageImage(i)}
-                            aria-label={`Remove collage image ${i + 1}`}
-                            className="absolute right-1.5 top-1.5 h-7 w-7 cursor-pointer rounded-full bg-black/80 text-xs text-white hover:text-red-400"
-                          >
-                            ✕
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                {photos.length > 0 && (
+                  <CollagePanel
+                    items={photos}
+                    onChange={setPhotos}
+                    isUploading={pictureUpload.isUploading}
+                    onPick={addPhotos}
+                    fieldClassName={FIELD}
+                  />
                 )}
 
                 {showVideoInput && (
@@ -1609,6 +1586,20 @@ export default function WriteForUsPortal({
                       </div>
                     )}
                   </div>
+                )}
+
+                {showFans && (
+                  <FansPanel
+                    items={fanPosts}
+                    onChange={setFanPosts}
+                    isUploading={pictureUpload.isUploading}
+                    onPick={addFanPosts}
+                    fieldClassName={FIELD}
+                    onClose={() => {
+                      setFanPosts([]);
+                      setShowFans(false);
+                    }}
+                  />
                 )}
 
                 <div className="flex shrink-0 items-center justify-between rounded-b-2xl border-t border-zinc-800 px-4 py-2 text-xs">
@@ -1736,7 +1727,7 @@ export default function WriteForUsPortal({
               type="submit"
               name="status"
               value="draft"
-              disabled={isSubmitting || cover.isBusy || isUploadingCollage}
+              disabled={isSubmitting || cover.isBusy || pictureUpload.isUploading}
               className="cursor-pointer rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60"
             >
               Save as draft
@@ -1745,7 +1736,7 @@ export default function WriteForUsPortal({
               type="submit"
               name="status"
               value="published"
-              disabled={isSubmitting || cover.isBusy || isUploadingCollage}
+              disabled={isSubmitting || cover.isBusy || pictureUpload.isUploading}
               className="cursor-pointer rounded-xl bg-[#b5ff42] px-5 py-2.5 text-sm font-black text-black transition hover:-translate-y-0.5 hover:bg-[#a2ef2d] active:translate-y-0 disabled:opacity-60"
             >
               {isSubmitting ? 'Saving…' : canPublish ? 'Publish' : 'Send for review'}

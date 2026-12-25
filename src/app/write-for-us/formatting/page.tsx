@@ -46,6 +46,11 @@ export default function GuidelinesAndRulesPage() {
             to readers.
           </li>
           <li>
+            <strong className="text-white">What Fans Are Saying (optional):</strong> You can add up
+            to 5 screenshots of posts on X or Reddit, each with its link and username. Use public
+            posts only, and leave out private details and posts that make fun of someone.
+          </li>
+          <li>
             <strong className="text-white">Original &amp; Safe Content:</strong> Keep content
             original, helpful, and free of scraped material, excessive clickbait, or
             harmful/unlawful material.

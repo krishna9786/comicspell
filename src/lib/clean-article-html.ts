@@ -7,7 +7,7 @@ const OPTIONS: sanitizeHtml.IOptions = {
     ...['a', 'abbr', 'b', 'blockquote', 'br', 'center', 'cite', 'code', 'del', 'details', 'div'],
     ...['dd', 'dl', 'dt', 'em', 'figcaption', 'figure', 'font', 'h1', 'h2', 'h3', 'h4', 'h5'],
     ...['h6', 'hr', 'i', 'img', 'ins', 'kbd', 'li', 'mark', 'ol', 'p', 'picture', 'pre', 'q'],
-    ...['s', 'small', 'source', 'span', 'strike', 'strong', 'sub', 'summary', 'sup', 'time'],
+    ...['s', 'section', 'small', 'source', 'span', 'strike', 'strong', 'sub', 'summary', 'sup', 'time'],
     ...['u', 'ul', 'audio', 'video', 'caption', 'col', 'colgroup', 'table', 'tbody', 'td'],
     ...['tfoot', 'th', 'thead', 'tr'],
   ],

@@ -59,6 +59,8 @@ export default function DmcaPolicyPage() {
           A short email to the address above is enough. Tell us which page the picture is on, 
           a link to it if you can, and what you want changed. We will then remove the picture, 
           replace it or correct its credit. You do not need the formal notice below for this.
+          The same goes for a screenshot of your post on X or Reddit in the section 
+          &quot;What fans are saying&quot;.
         </p>
       </section>
 

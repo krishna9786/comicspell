@@ -126,7 +126,7 @@ export default function PrivacyPolicyPage() {
           <li>
             <Term>Our legitimate interests</Term> (Art. 6(1)(f)) in running a safe and working site,
             answering messages, welcoming new members and knowing how often articles are read by
-            members.
+            members, and in quoting public posts about the topic of an article.
           </li>
         </LegalList>
       </LegalSection>
@@ -201,6 +201,11 @@ export default function PrivacyPolicyPage() {
           You can ask us for a copy of your data, and ask us to correct it, delete it, limit its use
           or hand it over in a common file format. You can object to uses based on our legitimate
           interests. Write to <ContactLink /> and we will answer within one month.
+        </p>
+        <p>
+          Articles can show screenshots of public posts on X or Reddit, with the username and a link
+          to the post. If one of them is yours and you do not want it here, write to the same address
+          and we will remove it.
         </p>
         <p>
           You can also complain to a data protection authority, for example the one where you live.
