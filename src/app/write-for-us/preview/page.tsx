@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useMemo, useSyncExternalStore } from 'react';
+import CoverImage from '@/components/CoverImage';
 import { ARTICLE_HTML_STYLES } from '@/lib/article-styles';
 import { sanitizeArticleHtml } from '@/lib/sanitize';
 import { getEmbedVideoUrl } from '@/lib/video';
@@ -109,12 +110,9 @@ export default function ArticlePreviewPage() {
 
         {post.imageUrl && (
           <div className="space-y-1.5">
-            <div className="w-full max-h-[440px] rounded-2xl overflow-hidden border border-zinc-800 bg-zinc-950">
-              <img
-                src={post.imageUrl}
-                alt={post.title}
-                className="w-full h-full object-cover"
-              />
+            {/* The same shape as on the article page. */}
+            <div className="relative h-[336px] w-full overflow-hidden rounded-2xl border border-zinc-800 bg-zinc-950 md:h-auto md:aspect-[2.69]">
+              <CoverImage imageUrl={post.imageUrl} />
             </div>
             {post.imageCredit && (
               <p className="text-[11px] text-zinc-500">{post.imageCredit}</p>

@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { preload } from 'react-dom';
+import CoverImage from '@/components/CoverImage';
+import { coverSrc } from '@/lib/cover';
 import { categoryHref } from '@/lib/slug';
 import type { Post } from '@/lib/types';
 
@@ -37,7 +39,7 @@ export default function Spotlight({ items }: { items: Post[] }) {
 
   // The browser would otherwise only find a background picture after the styles.
   const firstImage = items[0]?.image_url;
-  if (firstImage) preload(firstImage, { as: 'image', fetchPriority: 'high' });
+  if (firstImage) preload(coverSrc(firstImage), { as: 'image', fetchPriority: 'high' });
 
   if (!currentItem) {
     return (
@@ -49,11 +51,15 @@ export default function Spotlight({ items }: { items: Post[] }) {
 
   return (
     <div
-      className="h-[390px] md:h-[550px] bg-cover bg-center flex flex-col justify-end p-8 md:p-12 relative transition-all duration-700 ease-in-out"
-      style={{
-        backgroundImage: currentItemImage ? `url('${currentItemImage}')` : undefined,
-      }}
+      className="h-[390px] md:h-[550px] flex flex-col justify-end p-8 md:p-12 relative"
     >
+      {/* Only the picture fades: its position belongs to the next picture at once. */}
+      {currentItemImage && (
+        <CoverImage
+          imageUrl={currentItemImage}
+          className="[transition:background-image_700ms_ease-in-out]"
+        />
+      )}
       <div className="absolute inset-0 bg-gradient-to-t from-black via-black/50 to-transparent"></div>
 
       <div className="relative z-10">

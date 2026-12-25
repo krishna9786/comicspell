@@ -6,7 +6,9 @@ import { useRouter, usePathname } from 'next/navigation';
 import { preload } from 'react-dom';
 import { useAuth } from '@clerk/nextjs';
 import { COOKIES_ALLOWED } from '@/lib/cookie-consent';
+import CoverImage from '@/components/CoverImage';
 import CommentSection from '@/components/comments/CommentSection';
+import { coverSrc } from '@/lib/cover';
 import { categoryHref } from '@/lib/slug';
 
 const DEFAULT_HERO_IMAGE =
@@ -240,7 +242,7 @@ export default function ArticleView({
 
   const heroImage = article.imageUrl || DEFAULT_HERO_IMAGE;
   // The browser would otherwise only find a background picture after the styles.
-  preload(heroImage, { as: 'image', fetchPriority: 'high' });
+  preload(coverSrc(heroImage), { as: 'image', fetchPriority: 'high' });
 
   return (
     <div className="min-h-screen bg-[#121212] text-white flex flex-col">
@@ -318,10 +320,7 @@ export default function ArticleView({
           </div>
 
           <div className="lg:w-[130%] lg:-ml-[15%] h-[336px] md:h-[472px] rounded-2xl overflow-hidden relative border border-zinc-800 shadow-2xl bg-zinc-900">
-            <div
-              className="w-full h-full bg-cover bg-center"
-              style={{ backgroundImage: `url('${heroImage}')` }}
-            ></div>
+            <CoverImage imageUrl={heroImage} />
             {article.imageCredit && (
               <div className="absolute bottom-3 right-4 bg-black/60 backdrop-blur-md px-3 py-1 rounded-md text-xs text-zinc-300 border border-zinc-700/50">
                 Image Credit: {article.imageCredit}

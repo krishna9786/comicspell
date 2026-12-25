@@ -6,6 +6,7 @@ import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
 import ContinueIssueButton from '@/components/admin/ContinueIssueButton';
+import CoverNote from '@/components/admin/CoverNote';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
 import { IS_WRITER_DRAFT } from '@/lib/drafts';
@@ -182,7 +183,8 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
   const where = FILTERS[tab];
   const [list, count] = await Promise.all([
     query(
-      `SELECT id, title, slug, author, category, status, ${IS_WRITER_DRAFT} AS is_writer_draft
+      `SELECT id, title, slug, author, category, status, image_url, image_credit,
+              ${IS_WRITER_DRAFT} AS is_writer_draft
        FROM posts ${where}
        ORDER BY id DESC LIMIT $1 OFFSET $2`,
       [PAGE_SIZE, (page - 1) * PAGE_SIZE]
@@ -212,6 +214,11 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
                     {isLive(post) ? 'PUBLISHED' : post.is_writer_draft ? 'STILL BEING WRITTEN' : 'IN REVIEW'}
                   </span>
                 </p>
+                {tab === 'pending' && (
+                  <div className="pt-2">
+                    <CoverNote post={post} />
+                  </div>
+                )}
               </div>
               <div className="flex items-center gap-3">
                 <Link
