@@ -1,14 +1,15 @@
 // src/app/api/posts/route.ts
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { currentUser, type User } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import type { NextRequest } from 'next/server';
 import { getAdmin } from '@/lib/admin';
+import { runReview, startReview } from '@/lib/article-review';
 import { query } from '@/lib/db';
 import {
   APPROVED,
   IN_REVIEW,
-  IS_WRITER_DRAFT,
+  IS_EDITABLE,
   WRITER_DRAFT,
   isPostId,
 } from '@/lib/drafts';
@@ -23,6 +24,9 @@ import {
 } from '@/lib/posts';
 import { getWriterPages, getWriterProfile } from '@/lib/profiles';
 import { toSlug } from '@/lib/slug';
+
+// The automatic check goes on after the answer is sent.
+export const maxDuration = 60;
 
 // GET: the latest posts, or ?slug=, ?category=, ?author=, and ?all=true for the admin.
 // With ?page=, one page of all posts or of a category, as { posts, total }.
@@ -137,6 +141,20 @@ async function readWrittenPost(
   };
 }
 
+// An article sent for review is checked in the background. Saving it never fails because of that.
+async function checkIfSent(post: { id: number; safety_status: string }): Promise<boolean> {
+  if (post.safety_status !== IN_REVIEW) return false;
+  try {
+    const reviewId = await startReview(post.id, true);
+    if (reviewId === null) return false;
+    after(() => runReview(reviewId, post.id));
+    return true;
+  } catch (error) {
+    console.error('Failed to start the article check:', error);
+    return false;
+  }
+}
+
 function saveFailed(error: unknown) {
   if ((error as { code?: string }).code === '23505') {
     return NextResponse.json(
@@ -164,11 +182,12 @@ export async function POST(req: NextRequest) {
        )
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
                CASE WHEN $11::boolean THEN CURRENT_DATE END)
-       RETURNING id, slug, status`,
+       RETURNING id, slug, status, safety_status`,
       post.values
     );
     if (result.rows[0].status === 'published') revalidatePath('/', 'layout');
-    return NextResponse.json({ success: true, post: result.rows[0] }, { status: 201 });
+    const checking = await checkIfSent(result.rows[0]);
+    return NextResponse.json({ success: true, post: result.rows[0], checking }, { status: 201 });
   } catch (error) {
     return saveFailed(error);
   }
@@ -195,8 +214,8 @@ export async function PUT(req: NextRequest) {
            category = $7, image_url = $8, image_credit = $9, status = $10,
            is_published = $11, safety_status = $12, updated_at = NOW(),
            published_on = CASE WHEN $11::boolean THEN CURRENT_DATE END
-       WHERE id = $13 AND clerk_id = $1 AND ${IS_WRITER_DRAFT}
-       RETURNING id, slug, status`,
+       WHERE id = $13 AND clerk_id = $1 AND ${IS_EDITABLE}
+       RETURNING id, slug, status, safety_status`,
       [...post.values, id]
     );
     if (result.rows.length === 0) {
@@ -206,7 +225,8 @@ export async function PUT(req: NextRequest) {
       );
     }
     if (result.rows[0].status === 'published') revalidatePath('/', 'layout');
-    return NextResponse.json({ success: true, post: result.rows[0] });
+    const checking = await checkIfSent(result.rows[0]);
+    return NextResponse.json({ success: true, post: result.rows[0], checking });
   } catch (error) {
     return saveFailed(error);
   }

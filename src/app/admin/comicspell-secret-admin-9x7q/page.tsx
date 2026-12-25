@@ -6,12 +6,15 @@ import { auth } from '@clerk/nextjs/server';
 import { redirect } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
 import ContinueIssueButton from '@/components/admin/ContinueIssueButton';
+import RefreshWhile from '@/components/RefreshWhile';
 import CoverNote from '@/components/admin/CoverNote';
+import ReviewPanel from '@/components/admin/ReviewPanel';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
-import { IS_WRITER_DRAFT } from '@/lib/drafts';
+import { IS_WRITER_DRAFT, NEEDS_CHANGES } from '@/lib/drafts';
+import { LATEST_REVIEW, type Review } from '@/lib/review-status';
 import type { Post } from '@/lib/types';
-import { savePost, updateStatus } from './actions';
+import { checkArticle, savePost, updateStatus } from './actions';
 
 // The editor is large, so only the Write tab loads it.
 const WriteForUsClient = dynamic(() => import('@/components/WriteForUsClient'));
@@ -179,24 +182,38 @@ function Loading() {
 
 const isLive = (post: Post) => post.status?.toLowerCase() === 'published';
 
+type ListedPost = Post & {
+  is_writer_draft: boolean;
+  needs_changes: boolean;
+  review: Review | null;
+};
+
+function statusLabel(post: ListedPost) {
+  if (isLive(post)) return 'PUBLISHED';
+  if (post.is_writer_draft) return 'STILL BEING WRITTEN';
+  return post.needs_changes ? 'WAITING FOR THE WRITER' : 'IN REVIEW';
+}
+
 async function PostList({ tab, page }: { tab: string; page: number }) {
   const where = FILTERS[tab];
   const [list, count] = await Promise.all([
     query(
       `SELECT id, title, slug, author, category, status, image_url, image_credit,
-              ${IS_WRITER_DRAFT} AS is_writer_draft
-       FROM posts ${where}
+         ${IS_WRITER_DRAFT} AS is_writer_draft,
+         safety_status = '${NEEDS_CHANGES}' AS needs_changes, ${LATEST_REVIEW} AS review
+       FROM posts p ${where}
        ORDER BY id DESC LIMIT $1 OFFSET $2`,
       [PAGE_SIZE, (page - 1) * PAGE_SIZE]
     ),
     query(`SELECT COUNT(*)::int AS total FROM posts ${where}`),
   ]);
-  const posts: (Post & { is_writer_draft: boolean })[] = list.rows;
+  const posts: ListedPost[] = list.rows;
   const total: number = count.rows[0].total;
 
   return (
     <>
       <p className="text-xs text-zinc-400 font-mono">{total} entries found</p>
+      <RefreshWhile active={posts.some((post) => post.review?.state === 'running')} />
 
       <div className="space-y-4">
         {posts.length === 0 ? (
@@ -205,51 +222,62 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
           </div>
         ) : (
           posts.map((post) => (
-            <div key={post.id} className="p-5 bg-[#141414] border border-zinc-800 rounded-xl flex items-center justify-between gap-4">
-              <div className="space-y-1">
-                <h3 className="font-semibold text-lg text-white">{post.title}</h3>
-                <p className="text-xs text-zinc-400 font-mono">
-                  Slug: /{post.slug} | Author: {post.author} | Category: {post.category} | Status:{' '}
-                  <span className={`uppercase font-bold ${isLive(post) ? 'text-[#b5ff42]' : 'text-yellow-400'}`}>
-                    {isLive(post) ? 'PUBLISHED' : post.is_writer_draft ? 'STILL BEING WRITTEN' : 'IN REVIEW'}
-                  </span>
-                </p>
-                {tab === 'pending' && (
-                  <div className="pt-2">
-                    <CoverNote post={post} />
-                  </div>
-                )}
-              </div>
-              <div className="flex items-center gap-3">
-                <Link
-                  href={`?tab=write&editId=${post.id}`}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
-                >
-                  ✏️ Edit Article
-                </Link>
+            <div key={post.id} className="p-5 bg-[#141414] border border-zinc-800 rounded-xl space-y-4">
+              <div className="flex items-center justify-between gap-4">
+                <div className="space-y-1">
+                  <h3 className="font-semibold text-lg text-white">{post.title}</h3>
+                  <p className="text-xs text-zinc-400 font-mono">
+                    Slug: /{post.slug} | Author: {post.author} | Category: {post.category} | Status:{' '}
+                    <span className={`uppercase font-bold ${isLive(post) ? 'text-[#b5ff42]' : 'text-yellow-400'}`}>
+                      {statusLabel(post)}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <Link
+                    href={`?tab=write&editId=${post.id}`}
+                    className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-xl transition flex items-center gap-1.5 cursor-pointer"
+                  >
+                    ✏️ Edit Article
+                  </Link>
 
-                {/* An article still being written is not ready to publish with one click. */}
-                {!post.is_writer_draft && (
-                  <form action={updateStatus}>
-                    <input type="hidden" name="postId" value={post.id} />
-                    <input
-                      type="hidden"
-                      name="isPublished"
-                      value={isLive(post) ? 'false' : 'true'}
-                    />
-                    <button
-                      type="submit"
-                      className={`px-4 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
-                        isLive(post)
-                          ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
-                          : 'bg-[#b5ff42] text-black hover:opacity-90'
-                      }`}
-                    >
-                      {isLive(post) ? 'Move to Draft' : 'Publish Article'}
-                    </button>
-                  </form>
-                )}
+                  {!post.is_writer_draft && post.review?.state !== 'running' && (
+                    <form action={checkArticle}>
+                      <input type="hidden" name="postId" value={post.id} />
+                      <button
+                        type="submit"
+                        className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold rounded-xl transition cursor-pointer"
+                      >
+                        {post.review ? 'Check again' : 'Check article'}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* An article still being written is not ready to publish with one click. */}
+                  {!post.is_writer_draft && (
+                    <form action={updateStatus}>
+                      <input type="hidden" name="postId" value={post.id} />
+                      <input
+                        type="hidden"
+                        name="isPublished"
+                        value={isLive(post) ? 'false' : 'true'}
+                      />
+                      <button
+                        type="submit"
+                        className={`px-4 py-2 text-xs font-bold rounded-xl transition cursor-pointer ${
+                          isLive(post)
+                            ? 'bg-zinc-800 text-zinc-300 hover:bg-zinc-700'
+                            : 'bg-[#b5ff42] text-black hover:opacity-90'
+                        }`}
+                      >
+                        {isLive(post) ? 'Move to Draft' : 'Publish Article'}
+                      </button>
+                    </form>
+                  )}
+                </div>
               </div>
+              {tab === 'pending' && <CoverNote post={post} />}
+              {post.review && <ReviewPanel review={post.review} />}
             </div>
           ))
         )}

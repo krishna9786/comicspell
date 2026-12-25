@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 
 export default function PrivacyPolicyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="December 24, 2026">
+    <LegalPage title="Privacy Policy" updated="December 25, 2026">
       <div className="space-y-4">
         <p>
           This policy explains what personal data comicspell.com collects, why, who receives it and
@@ -69,6 +69,14 @@ export default function PrivacyPolicyPage() {
             reactions. Your saved articles are shown only to you.
           </li>
           <li>
+            <Term>Article check:</Term> when you send an article for review, an automatic check looks
+            for copied text, broken rules and missing parts, and gives a score. It searches Wikipedia
+            for some of the article&apos;s sentences, without your name. An article with a high score
+            can go live automatically, and one with a lower score comes back to you with suggestions.
+            The check can be wrong. You can always ask for a person to decide by writing to{' '}
+            <ContactLink />. We store the result with the article.
+          </li>
+          <li>
             <Term>Images you upload:</Term> these are stored with Vercel. Anyone who has an
             image&apos;s address can open it.
           </li>
@@ -113,7 +121,7 @@ export default function PrivacyPolicyPage() {
           </li>
           <li>
             <Term>A contract with you, or steps before one</Term> (Art. 6(1)(b)) for your account,
-            your profile, what you publish and job applications.
+            your profile, what you publish, the check of articles you send and job applications.
           </li>
           <li>
             <Term>Our legitimate interests</Term> (Art. 6(1)(f)) in running a safe and working site,
