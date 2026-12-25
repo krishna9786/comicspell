@@ -49,7 +49,7 @@ export function sharedPart(text: string, other: string) {
   return own.filter((run) => theirs.has(run)).length / own.length;
 }
 
-const MOST_SENTENCES = 8;
+const MOST_SENTENCES = 15;
 
 /** Long sentences from all over a text, as plain words, to look for elsewhere. */
 export function sentencesToSearch(text: string): { sentence: string; phrase: string }[] {
@@ -123,7 +123,7 @@ export function checkText({ title, html, text }: ArticleText): TextCheck {
   const count = list.length;
 
   // Length and structure
-  if (count < 150) add(45, `The article has only ${count} words. Tell the whole story, in at least 400 words.`);
+  if (count < 150) add(45, `The article is very short (word count: ${count}). Tell the whole story, in at least 400 words.`);
   else if (count < 300) add(25, `The article has ${count} words. Go deeper, for example with a scene or a reason for your opinion. Aim for at least 400 words.`);
   else if (count < 400) add(12, `The article has ${count} words. One more section would make it complete. Aim for at least 400 words.`);
 
