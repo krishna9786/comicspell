@@ -1,5 +1,6 @@
 import 'server-only';
 import { createHash } from 'node:crypto';
+import { coverSrc } from '@/lib/cover';
 import { query } from '@/lib/db';
 import { escapeHtml } from '@/lib/escape-html';
 import { SITE_URL, TEAM_EMAIL_FROM } from '@/lib/site';
@@ -48,7 +49,7 @@ function messageHtml(message: string) {
 function articleHtml(article: Article) {
   const url = `${SITE_URL}/posts/${encodeURIComponent(article.slug)}`;
   const image = article.image_url?.startsWith('https://')
-    ? `<img src="${escapeHtml(article.image_url)}" width="552" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:10px 10px 0 0;">`
+    ? `<img src="${escapeHtml(coverSrc(article.image_url))}" width="552" alt="" style="display:block;width:100%;height:auto;border:0;border-radius:10px 10px 0 0;">`
     : '';
   const summary = article.short_description
     ? `<span style="display:block;margin-top:6px;font-size:14px;line-height:1.5;color:#b4b4bd;">${escapeHtml(article.short_description)}</span>`

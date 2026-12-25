@@ -7,6 +7,7 @@ import { redirect } from 'next/navigation';
 import LogoutButton from '@/components/LogoutButton';
 import ContinueIssueButton from '@/components/admin/ContinueIssueButton';
 import RefreshWhile from '@/components/RefreshWhile';
+import CoverNote from '@/components/admin/CoverNote';
 import ReviewPanel from '@/components/admin/ReviewPanel';
 import { getAdmin } from '@/lib/admin';
 import { query } from '@/lib/db';
@@ -198,7 +199,8 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
   const where = FILTERS[tab];
   const [list, count] = await Promise.all([
     query(
-      `SELECT id, title, slug, author, category, status, ${IS_WRITER_DRAFT} AS is_writer_draft,
+      `SELECT id, title, slug, author, category, status, image_url, image_credit,
+         ${IS_WRITER_DRAFT} AS is_writer_draft,
          safety_status = '${NEEDS_CHANGES}' AS needs_changes, ${LATEST_REVIEW} AS review
        FROM posts p ${where}
        ORDER BY id DESC LIMIT $1 OFFSET $2`,
@@ -281,6 +283,7 @@ async function PostList({ tab, page }: { tab: string; page: number }) {
                   )}
                 </div>
               </div>
+              {tab === 'pending' && <CoverNote post={post} />}
               {post.review && <ReviewPanel review={post.review} />}
             </div>
           ))

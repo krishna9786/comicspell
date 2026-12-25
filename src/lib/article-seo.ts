@@ -1,3 +1,4 @@
+import { coverSrc } from '@/lib/cover';
 import { SITE_URL } from '@/lib/site';
 import { categoryHref } from '@/lib/slug';
 
@@ -61,7 +62,7 @@ export function articleJsonLd(article: SearchArticle, authorSlug: string | null)
         '@type': 'Article',
         headline: article.title,
         description: searchDescription(article),
-        image: article.image_url ? [absolute(article.image_url)] : undefined,
+        image: article.image_url ? [absolute(coverSrc(article.image_url))] : undefined,
         datePublished: article.created_at?.toISOString(),
         dateModified: (article.updated_at ?? article.created_at)?.toISOString(),
         articleSection: category,

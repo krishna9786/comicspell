@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { currentUser } from '@clerk/nextjs/server';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
+import CoverImage from '@/components/CoverImage';
 import { articlePath } from '@/lib/article-seo';
 import RefreshWhile from '@/components/RefreshWhile';
 import { getOwnArticles, type OwnArticle } from '@/lib/drafts';
@@ -75,11 +76,11 @@ function ArticleRow({ article }: { article: OwnArticle }) {
     <li className="space-y-4 rounded-2xl border border-zinc-800 bg-[#121212] p-4">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
         <span
-          className={`${article.image_url ? 'flex' : 'hidden sm:flex'} aspect-video w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 bg-black text-2xl sm:w-36`}
+          className={`${article.image_url ? 'flex' : 'hidden sm:flex'} relative aspect-video w-full shrink-0 items-center justify-center overflow-hidden rounded-xl border-2 bg-black text-2xl sm:w-36`}
           style={{ borderColor: categoryMood(category).color }}
         >
           {article.image_url ? (
-            <img src={article.image_url} alt="" className="h-full w-full object-cover" />
+            <CoverImage imageUrl={article.image_url} />
           ) : (
             (findEditorCategory(category)?.icon ?? '✏️')
           )}

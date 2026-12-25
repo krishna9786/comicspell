@@ -13,6 +13,7 @@ import {
   WRITER_DRAFT,
   isPostId,
 } from '@/lib/drafts';
+import { reviewCover } from '@/lib/image-check';
 import { readPage } from '@/lib/paging';
 import {
   LIST_COLUMNS,
@@ -109,6 +110,14 @@ async function readWrittenPost(
   if (!isDraft && !content) return { error: 'Article text is required' };
   if (!isDraft && !category) return { error: 'Please choose a content category' };
 
+  const imageUrl = text(body.image_url);
+  const imageCredit = text(body.image_credit);
+  if (!isDraft) {
+    const { findings } = await reviewCover(imageUrl, imageCredit);
+    const problem = findings.find(({ level }) => level === 'fix');
+    if (problem) return { error: `Featured image: ${problem.message}` };
+  }
+
   const publish = !isDraft && Boolean(await getAdmin());
   // Always the name on the writer's own profile, never one sent with the article.
   const { name: byline } = await getWriterProfile(user);
@@ -123,8 +132,8 @@ async function readWrittenPost(
       content,
       byline,
       category,
-      text(body.image_url),
-      text(body.image_credit),
+      imageUrl,
+      imageCredit,
       publish ? 'published' : 'draft',
       publish,
       publish ? APPROVED : isDraft ? WRITER_DRAFT : IN_REVIEW,

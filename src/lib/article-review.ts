@@ -5,9 +5,11 @@ import sanitizeHtml from 'sanitize-html';
 import { articlePath } from '@/lib/article-seo';
 import { askReviewer, isBadRequest } from '@/lib/ask-reviewer';
 import { cleanArticleHtml } from '@/lib/clean-article-html';
+import { coverSrc } from '@/lib/cover';
 import { query } from '@/lib/db';
 import { APPROVED, IN_REVIEW, NEEDS_CHANGES } from '@/lib/drafts';
 import { reviewEmail } from '@/lib/review-email';
+import { reviewCover } from '@/lib/image-check';
 import { judge, sharedPart, type Decision, type Report } from '@/lib/review-score';
 import { SITE_URL, TEAM_EMAIL_FROM } from '@/lib/site';
 
@@ -75,13 +77,7 @@ export function findPictures(cover: string | null, html: string) {
     m[1].replaceAll('&amp;', '&')
   );
   if (cover) sources.unshift(cover);
-  const urls = sources.map((src) => {
-    const url = URL.parse(src, SITE_URL);
-    if (!url) return '';
-    // The part after # only says how the site crops the picture.
-    url.hash = '';
-    return url.href;
-  });
+  const urls = sources.map((src) => URL.parse(coverSrc(src), SITE_URL)?.href ?? '');
   const readable = [...new Set(urls)].filter(
     (url) => url.startsWith('https://') && !/\.(avif|svg)$/i.test(new URL(url).pathname)
   );
@@ -109,8 +105,11 @@ async function review(reviewId: number, postId: number) {
   if (post.published_on && post.status !== 'published') {
     holds.push('It was live before and was taken down.');
   }
-  if (!post.image_url) holds.push('It has no cover picture.');
-  else if (!post.image_credit) holds.push('The cover picture has no credit.');
+  // Not part of the score: a picture may only go live by itself if nothing is wrong with it.
+  const cover = await reviewCover(post.image_url, post.image_credit);
+  const coverFixes = cover.findings.filter((f) => f.level === 'fix').map((f) => f.message);
+  if (!post.image_url) coverFixes.push('Add a cover picture and say who made it.');
+  if (cover.verdict === 'hold') holds.push(...cover.findings.map((f) => `Cover: ${f.message}`));
   if (/style="[^"]*(display:\s*none|visibility:\s*hidden|opacity:\s*0(?![.\d])|font-size:\s*0)/i.test(html)) {
     holds.push('It contains hidden text.');
   }
@@ -149,7 +148,7 @@ async function review(reviewId: number, postId: number) {
     });
   }
 
-  const { score, decision, report } = judge(findings, text, holds);
+  const { score, decision, report } = judge(findings, text, holds, coverFixes);
 
   // In one step, so an article is never moved without its reasons. If someone changed or
   // published it during the check, the result is kept but the article is left alone.

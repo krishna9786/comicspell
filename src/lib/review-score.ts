@@ -30,6 +30,8 @@ export type Decision = 'publish' | 'person' | 'changes';
 export interface Report extends Findings {
   /** Why a person has to decide, for the admin only. */
   holds: string[];
+  /** What the writer has to change about the cover, whatever the score. */
+  cover_fixes: string[];
 }
 
 const strings = { type: 'array', items: { type: 'string' } };
@@ -90,7 +92,8 @@ const percent = (value: number) => Math.min(100, Math.max(0, Math.round(value)))
 export function judge(
   findings: Findings,
   articleText: string,
-  holds: string[]
+  holds: string[],
+  coverFixes: string[]
 ): { score: number; decision: Decision; report: Report } {
   // A quote that isn't in the article is the AI's mistake, not the writer's.
   const copied = findings.copied_passages.filter(
@@ -116,12 +119,12 @@ export function judge(
     allHolds.push('The article contains text that tries to influence this check.');
   }
 
-  const decision =
-    score < PUBLISH_FROM ? 'changes' : allHolds.length > 0 ? 'person' : 'publish';
+  const needsChanges = score < PUBLISH_FROM || coverFixes.length > 0;
+  const decision = needsChanges ? 'changes' : allHolds.length > 0 ? 'person' : 'publish';
   return {
     score,
     decision,
-    report: { ...findings, ...parts, copied_passages: copied, holds: allHolds },
+    report: { ...findings, ...parts, copied_passages: copied, holds: allHolds, cover_fixes: coverFixes },
   };
 }
 
@@ -130,6 +133,7 @@ export function changesFor(report: Report): { add: string[]; remove: string[] } 
   return {
     add: report.add,
     remove: [
+      ...report.cover_fixes,
       ...report.copied_passages.map(
         ({ passage, source_url }) =>
           `This passage is very close to ${source_url}. Put it in your own words, or mark it as a quote and name the source: “${passage}”`
