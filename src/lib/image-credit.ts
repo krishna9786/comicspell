@@ -11,24 +11,6 @@ export interface CoverFinding {
 const AGENCIES =
   /getty\s?images|\bgetty\b|shutterstock|i-?stock(?:photo)?\b|alamy|adobe\s?stock|depositphotos|dreamstime|123rf|associated press|\bap photo\b|\breuters\b|\bafp\b|picture alliance|\bimago\b|wire\s?image|film\s?magic/i;
 
-// The owners of most stills, posters and panels a pop culture site is sent.
-const STUDIOS = new RegExp(
-  `\\b(?:${[
-    ...['marvel', 'disney', 'pixar', 'lucasfilm', '20th century', 'dc comics', 'dc studios', 'dc'],
-    ...['warner', 'hbo', 'new line', 'legendary', 'sony', 'columbia pictures', 'universal'],
-    ...['paramount', 'lionsgate', 'a24', 'netflix', 'amazon', 'prime video', 'mgm', 'apple tv'],
-    ...['hulu', 'bbc', 'amc', 'image comics', 'dark horse', 'crunchyroll', 'aniplex', 'mappa'],
-    ...['toei', 'toho', 'ufotable', 'wit studio', 'studio bones', 'madhouse', 'pierrot'],
-    ...['kyoto animation', 'ghibli', 'a-1 pictures', 'cloverworks', 'shueisha', 'kodansha'],
-    ...['shogakukan', 'viz media', 'bandai', 'tvn', 'cj enm', 'studio dragon', 'jtbc', 'kbs'],
-    ...['sbs', 'mbc', 'tving', 'viki', 'coupang play', 'nintendo'],
-  ].join('|')})\\b`,
-  'i'
-);
-
-const FREE_SOURCES = /\b(?:unsplash|pexels|pixabay)\b/i;
-const FREE_LICENCES =
-  /\bcc[\s-]?(?:0|by)\b|creative commons|public domain|gemeinfrei/i;
 // No commercial use, or no changes, which includes cropping.
 const LIMITED_LICENCES = /\bcc[\s-]?by[\w\s-]*-(?:nc|nd)\b|\bnon-?commercial\b|\bno-?deriv/i;
 const OWN_WORK =
@@ -112,28 +94,8 @@ function checkCredit(credit: string): CoverFinding[] {
       },
     ];
   }
-  if (FREE_SOURCES.test(credit) || FREE_LICENCES.test(credit)) return [];
-  if (STUDIOS.test(credit)) {
-    return [
-      {
-        level: 'warn',
-        message:
-          'The owner is named. A credit alone isn’t permission to use a studio’s picture, so an editor will check it first.',
-      },
-    ];
-  }
-  if (PERMISSION.test(credit)) {
-    return [
-      { level: 'warn', message: 'An editor will check the permission before this goes live.' },
-    ];
-  }
-  return [
-    {
-      level: 'warn',
-      message:
-        'We can’t tell whether this picture is free to use. Add where that is stated, for example “Unsplash”, “CC BY 4.0”, “press kit” or “own photo”.',
-    },
-  ];
+  // Naming the maker or owner is all that is asked for, also for a studio's picture.
+  return [];
 }
 
 export interface FileNotes {
