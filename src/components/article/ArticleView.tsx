@@ -7,8 +7,11 @@ import { preload } from 'react-dom';
 import { useAuth } from '@clerk/nextjs';
 import { COOKIES_ALLOWED } from '@/lib/cookie-consent';
 import CoverImage from '@/components/CoverImage';
+import { ShareMenu, ShareRow } from '@/components/article/ShareButtons';
 import CommentSection from '@/components/comments/CommentSection';
+import { articlePath } from '@/lib/article-seo';
 import { coverSrc } from '@/lib/cover';
+import { SITE_URL } from '@/lib/site';
 import { categoryHref } from '@/lib/slug';
 
 const DEFAULT_HERO_IMAGE =
@@ -240,6 +243,9 @@ export default function ArticleView({
     badgeColorStyle = 'text-[#a855f7] bg-[#a855f7]/10 border-[#a855f7]/20';
   }
 
+  // The public address, also when the page is open on a preview or with extra parameters.
+  const shareUrl = SITE_URL + articlePath(slug);
+
   const heroImage = article.imageUrl || DEFAULT_HERO_IMAGE;
   // The browser would otherwise only find a background picture after the styles.
   preload(coverSrc(heroImage), { as: 'image', fetchPriority: 'high' });
@@ -260,7 +266,7 @@ export default function ArticleView({
                 <span className="text-zinc-400">{article.date}</span>
               </div>
 
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3 text-zinc-400">
+              <div className="relative flex flex-wrap items-center gap-2 sm:gap-3 text-zinc-400">
                 <div className="flex items-center space-x-1.5 bg-zinc-900/80 px-3 py-1 rounded-full border border-zinc-800">
                   <span>👁️</span>
                   <span className="font-semibold text-zinc-300">{views}</span>
@@ -301,6 +307,8 @@ export default function ArticleView({
                   <span>{isSaved ? '🔖' : '📌'}</span>
                   <span className="font-semibold text-xs">{isSaved ? 'Saved' : 'Save'}</span>
                 </button>
+
+                <ShareMenu url={shareUrl} title={article.title} />
               </div>
             </div>
 
@@ -335,6 +343,7 @@ export default function ArticleView({
               <div className="max-w-none text-zinc-300 space-y-4 text-base md:text-lg leading-relaxed">
                 {children}
               </div>
+              <ShareRow url={shareUrl} title={article.title} />
             </div>
 
             <div id="comments-hub" className="relative py-4">
