@@ -11,9 +11,11 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { unstable_rethrow } from 'next/navigation';
+import CoverPanel from '@/components/write/CoverPanel';
 import CategoryPicker from '@/components/write/CategoryPicker';
 import InspirationQuote from '@/components/write/InspirationQuote';
 import WriterHero from '@/components/write/WriterHero';
+import { useCover } from '@/components/write/use-cover';
 import styles from '@/components/write/write.module.css';
 import { ARTICLE_HTML_STYLES } from '@/lib/article-styles';
 import { categoryForFandom, categoryMood } from '@/lib/editor-categories';
@@ -156,7 +158,6 @@ export default function WriteForUsPortal({
   const [selectedCategory, setSelectedCategory] = useState<string>(
     initialPost?.category || profileCategory
   );
-  const [imageCredit, setImageCredit] = useState<string>(initialPost?.image_credit || '');
 
   // The writer's own short description, or null to go on using the automatic one.
   const [ownDescription, setOwnDescription] = useState<string | null>(
@@ -183,11 +184,6 @@ export default function WriteForUsPortal({
     () => ownDescription === null
   );
   const description = isAutoDescription ? autoDescription : (ownDescription ?? '');
-
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string>(initialPost?.image_url || '');
-  const [uploadedUrl, setUploadedUrl] = useState<string>(initialPost?.image_url || '');
-  const [isUploading, setIsUploading] = useState<boolean>(false);
 
   // Trailer / Video link
   const [videoUrl, setVideoUrl] = useState<string>('');
@@ -218,6 +214,7 @@ export default function WriteForUsPortal({
   const [activeCustomEmoji, setActiveCustomEmoji] = useState<CustomBulletEmoji>('❤️');
 
   const [notice, setNotice] = useState<string>('');
+  const cover = useCover(initialPost, setNotice);
   const [isSent, setIsSent] = useState(false);
   const [isDraftSaved, setIsDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
@@ -764,42 +761,6 @@ export default function WriteForUsPortal({
     return null;
   };
 
-  const uploadFile = async (file: File): Promise<string | null> => {
-    setIsUploading(true);
-    setNotice('');
-    try {
-      const url = await uploadSingleFile(file);
-      if (url) {
-        setUploadedUrl(url);
-        setImagePreview(url);
-        return url;
-      }
-      return null;
-    } catch (err) {
-      console.error(err);
-      setNotice('The image could not be uploaded. Please try again.');
-      return null;
-    } finally {
-      setIsUploading(false);
-    }
-  };
-
-  const handleImageChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setImageFile(file);
-      const localUrl = URL.createObjectURL(file);
-      setImagePreview(localUrl);
-      setUploadedUrl('');
-      await uploadFile(file);
-    }
-  };
-
-  const handleUploadClick = async () => {
-    if (!imageFile) return;
-    await uploadFile(imageFile);
-  };
-
   const handleCollageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     closeAllDropdowns();
     const files = Array.from(e.target.files || []);
@@ -956,8 +917,8 @@ export default function WriteForUsPortal({
       title: postTitle || 'Untitled Article',
       content: finalizedHtml,
       category: selectedCategory || 'General',
-      imageUrl: uploadedUrl || imagePreview || '',
-      imageCredit,
+      imageUrl: cover.address(cover.uploadedUrl || cover.preview),
+      imageCredit: cover.credit,
       videoUrl,
       collageImages,
       createdAt: new Date().toISOString(),
@@ -994,6 +955,12 @@ export default function WriteForUsPortal({
       return;
     }
 
+    // In Admin the findings are advice: the admin may know more about the picture.
+    const imageProblem = cover.findings.find(({ level }) => level === 'fix');
+    if (writer && !isDraft && imageProblem) {
+      setNotice(`Featured image: ${imageProblem.message}`);
+      return;
+    }
     setNotice('');
 
     submittingRef.current = true;
@@ -1019,10 +986,12 @@ export default function WriteForUsPortal({
 
     const finalHtml = buildFinalHtml(buildMediaHtml());
 
-    let finalImageUrl = uploadedUrl || initialPost?.image_url || '';
-    if (!finalImageUrl && imageFile) {
-      const uploaded = await uploadFile(imageFile);
-      if (uploaded) finalImageUrl = uploaded;
+    let finalImageUrl = cover.address();
+    if (!finalImageUrl && cover.canRetry) {
+      const uploaded = await cover.retry();
+      // The upload says why it failed. Saving now would lose the picture.
+      if (!uploaded) return;
+      finalImageUrl = cover.address(uploaded);
     }
 
     if (onSubmitAction) {
@@ -1032,7 +1001,7 @@ export default function WriteForUsPortal({
       formData.append('short_description', description.trim() || autoDescription);
       formData.append('category', selectedCategory);
       formData.append('image_url', finalImageUrl);
-      formData.append('image_credit', imageCredit);
+      formData.append('image_credit', cover.credit);
 
       const result = await onSubmitAction(formData);
       if (result?.error) {
@@ -1043,10 +1012,7 @@ export default function WriteForUsPortal({
         setPostTitle('');
         setPostContent('');
         setWordCount(0);
-        setImageFile(null);
-        setImagePreview('');
-        setUploadedUrl('');
-        setImageCredit('');
+        cover.reset();
         setOwnDescription(null);
         setVideoUrl('');
         setShowVideoInput(false);
@@ -1086,8 +1052,8 @@ export default function WriteForUsPortal({
       required: true,
       ask: 'Choose a content category.',
     },
-    { label: 'Featured image', done: Boolean(uploadedUrl), required: false, ask: '' },
-    { label: 'Image credit', done: Boolean(imageCredit.trim()), required: false, ask: '' },
+    { label: 'Featured image', done: Boolean(cover.uploadedUrl), required: false, ask: '' },
+    { label: 'Image credit', done: Boolean(cover.credit.trim()), required: false, ask: '' },
   ];
   const doneCount = checklist.filter((item) => item.done).length;
 
@@ -1699,64 +1665,7 @@ export default function WriteForUsPortal({
                 )}
               </div>
 
-              <div className={`${PANEL} space-y-3`}>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-bold text-white">Featured image</span>
-                  {isUploading ? (
-                    <span className="text-zinc-300">Uploading…</span>
-                  ) : uploadedUrl ? (
-                    <span className="font-semibold text-[#b5ff42]">✓ Uploaded</span>
-                  ) : null}
-                </div>
-
-                <label className="relative flex aspect-video max-w-md cursor-pointer items-center justify-center overflow-hidden rounded-xl border-2 border-dashed border-zinc-700 bg-black text-center transition hover:border-(--accent) focus-within:border-(--accent)">
-                  {imagePreview ? (
-                    <>
-                      <img
-                        src={imagePreview}
-                        alt="Featured image"
-                        className="h-full w-full object-cover"
-                      />
-                      <span className="absolute bottom-2 right-2 rounded-lg bg-black/80 px-3 py-1.5 text-xs font-bold text-white">
-                        Change image
-                      </span>
-                    </>
-                  ) : (
-                    <span className="px-4 text-sm text-zinc-300">
-                      <span className="block font-bold text-(--accent)">Choose an image</span>
-                      JPG, PNG, WebP, GIF or AVIF, up to 5 MB
-                    </span>
-                  )}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    aria-label="Featured image"
-                    onChange={handleImageChange}
-                    className="sr-only"
-                  />
-                </label>
-
-                {imageFile && !uploadedUrl && !isUploading && (
-                  <button
-                    type="button"
-                    onClick={handleUploadClick}
-                    className="w-full cursor-pointer rounded-lg bg-[#b5ff42] px-4 py-2 text-sm font-bold text-black transition hover:bg-[#a2ef2d]"
-                  >
-                    Try the upload again
-                  </button>
-                )}
-
-                <label className="block space-y-2">
-                  <span className="text-sm font-bold text-white">Image credit</span>
-                  <input
-                    type="text"
-                    value={imageCredit}
-                    onChange={(e) => setImageCredit(e.target.value)}
-                    placeholder="Who made or owns the image"
-                    className={FIELD}
-                  />
-                </label>
-              </div>
+              <CoverPanel cover={cover} className={PANEL} fieldClassName={FIELD} />
 
               <div className={`${PANEL} space-y-3`}>
                 <p className="text-sm font-bold text-white">
@@ -1824,7 +1733,7 @@ export default function WriteForUsPortal({
               type="submit"
               name="status"
               value="draft"
-              disabled={isSubmitting || isUploading || isUploadingCollage}
+              disabled={isSubmitting || cover.isBusy || isUploadingCollage}
               className="cursor-pointer rounded-xl border border-zinc-700 bg-zinc-900 px-4 py-2.5 text-sm font-bold text-white transition hover:bg-zinc-800 disabled:opacity-60"
             >
               Save as draft
@@ -1833,7 +1742,7 @@ export default function WriteForUsPortal({
               type="submit"
               name="status"
               value="published"
-              disabled={isSubmitting || isUploading || isUploadingCollage}
+              disabled={isSubmitting || cover.isBusy || isUploadingCollage}
               className="cursor-pointer rounded-xl bg-[#b5ff42] px-5 py-2.5 text-sm font-black text-black transition hover:-translate-y-0.5 hover:bg-[#a2ef2d] active:translate-y-0 disabled:opacity-60"
             >
               {isSubmitting ? 'Saving…' : canPublish ? 'Publish' : 'Send for review'}

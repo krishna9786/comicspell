@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import CoverImage from '@/components/CoverImage';
 import PagedArticles from '@/components/PagedArticles';
 import { formatDate } from '@/lib/format-date';
 import { categoryHref, toSlug } from '@/lib/slug';
@@ -43,10 +44,10 @@ function renderArticles(articles: Post[]) {
             className="md:w-[42%] h-64 md:h-auto relative overflow-hidden shrink-0 block bg-zinc-900"
           >
             {postImage && (
-              <div
-                className="absolute inset-0 bg-cover bg-center transition-transform duration-500 group-hover:scale-105"
-                style={{ backgroundImage: `url('${postImage}')` }}
-              ></div>
+              <CoverImage
+                imageUrl={postImage}
+                className="transition-transform duration-500 group-hover:scale-105"
+              />
             )}
             <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent md:hidden"></div>
           </Link>

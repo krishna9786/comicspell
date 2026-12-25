@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
+import { coverSrc } from '@/lib/cover';
 import { articleJsonLd, articlePath, searchDescription } from '@/lib/article-seo';
 import { findAuthorSlug, findPublishedArticle } from '@/lib/posts';
 
@@ -25,7 +26,7 @@ export async function generateMetadata({ params }: Omit<Props, 'children'>): Pro
       publishedTime: post.created_at?.toISOString(),
       modifiedTime: (post.updated_at ?? post.created_at)?.toISOString(),
       section: post.category || undefined,
-      images: post.image_url ? [post.image_url] : undefined,
+      images: post.image_url ? [coverSrc(post.image_url)] : undefined,
     },
     twitter: { card: post.image_url ? 'summary_large_image' : 'summary' },
   };
