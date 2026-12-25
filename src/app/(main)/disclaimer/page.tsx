@@ -20,7 +20,7 @@ export default function DisclaimerPage() {
           Disclaimer
         </h1>
         <p className="text-lg text-zinc-400 pt-2">
-          Last Updated: December 24, 2026
+          Last Updated: December 25, 2026
         </p>
       </header>
 
@@ -82,12 +82,19 @@ export default function DisclaimerPage() {
           </p>
           <p>
             Some pictures may be used for news, review and comment, as far as copyright law 
-            allows it. If you own a picture and want it removed or credited, write to us or 
-            see our{' '}
+            allows it. We credit the studio, publisher or artist where we know it. A credit 
+            does not mean that they gave permission.
+          </p>
+          <p>
+            If you object to a picture, email{' '}
+            <a href="mailto:contact@comicspell.com" className="text-[#b5ff42] hover:underline">
+              contact@comicspell.com
+            </a>{' '}
+            and tell us which one. We will then remove it, replace it or correct its credit. Our{' '}
             <a href="/dmca" className="text-[#b5ff42] hover:underline">
               DMCA Policy
-            </a>
-            .
+            </a>{' '}
+            has the details.
           </p>
         </div>
 

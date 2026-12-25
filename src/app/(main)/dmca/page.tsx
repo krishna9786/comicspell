@@ -19,7 +19,7 @@ export default function DmcaPolicyPage() {
           DMCA Policy
         </h1>
         <p className="text-lg text-zinc-400 pt-2">
-          Last Updated: December 24, 2026
+          Last Updated: December 25, 2026
         </p>
       </header>
 
@@ -51,6 +51,15 @@ export default function DmcaPolicyPage() {
           <p>Subject line: Copyright notice</p>
           <p>Email: <a href="mailto:contact@comicspell.com" className="text-[#b5ff42] hover:underline">contact@comicspell.com</a></p>
         </div>
+        <p className="font-semibold text-zinc-100">
+          Problems with a picture
+        </p>
+        <p>
+          Do you own a picture on Comicspell, or does it show your work, and you object to it? 
+          A short email to the address above is enough. Tell us which page the picture is on, 
+          a link to it if you can, and what you want changed. We will then remove the picture, 
+          replace it or correct its credit. You do not need the formal notice below for this.
+        </p>
       </section>
 
       {/* Content Sections */}
