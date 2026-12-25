@@ -114,10 +114,8 @@ export function describeArticle(title: string, html: string): string {
   return best.text || cutAtWord(paragraphs[0]);
 }
 
-/** Whether the article itself already says this, so its page needn't say it twice. */
-export function repeatsArticle(description: string, html: string): boolean {
-  if (typeof window === 'undefined') return false;
-  const { body } = new DOMParser().parseFromString(html, 'text/html');
+/** Whether the article's words already say this, so its page needn't say it twice. */
+export function repeatsText(description: string, articleText: string): boolean {
   const start = tidy(description).replace(/…$/, '').slice(0, TOO_SHORT);
-  return start !== '' && tidy(body.textContent).includes(start);
+  return start !== '' && tidy(articleText).includes(start);
 }

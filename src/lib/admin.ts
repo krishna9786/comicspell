@@ -1,5 +1,5 @@
 import 'server-only';
-import { auth, clerkClient } from '@clerk/nextjs/server';
+import { auth, createClerkClient } from '@clerk/nextjs/server';
 
 const CACHE_MS = 60_000;
 const cache = new Map<string, { email: string | null; expires: number }>();
@@ -11,13 +11,16 @@ function adminEmails() {
     .filter(Boolean);
 }
 
+// Not Clerk's own clerkClient(): that one reads the visitor's request, which pages that
+// are made ahead of time don't have.
+const clerk = () => createClerkClient({ secretKey: process.env.CLERK_SECRET_KEY });
+
 // Looking the user up is a network call to Clerk, so remember the answer briefly.
 async function getPrimaryEmail(userId: string) {
   const cached = cache.get(userId);
   if (cached && cached.expires > Date.now()) return cached.email;
 
-  const client = await clerkClient();
-  const user = await client.users.getUser(userId);
+  const user = await clerk().users.getUser(userId);
   const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId);
   const email =
     primary?.verification?.status === 'verified' ? primary.emailAddress.toLowerCase() : null;
@@ -45,8 +48,7 @@ export async function getAdminIds() {
   if (adminIds && adminIds.expires > Date.now()) return adminIds.ids;
 
   const emails = adminEmails();
-  const client = await clerkClient();
-  const users = await client.users.getUserList({ emailAddress: emails });
+  const users = await clerk().users.getUserList({ emailAddress: emails });
   const ids = users.data
     .filter((user) => {
       const primary = user.emailAddresses.find((e) => e.id === user.primaryEmailAddressId);
