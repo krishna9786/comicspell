@@ -66,7 +66,7 @@ export default function WriteForUsSubmitWrapper({
     }
     draftIdRef.current = null;
     isSentRef.current = true;
-    return { submitted: 'review' };
+    return { submitted: 'review', checking: data.checking };
   };
 
   const handleStartNew = () => {

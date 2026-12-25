@@ -3,9 +3,11 @@
 import { currentUser } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { requireAdmin } from '@/lib/admin';
+import { runReview, startReview } from '@/lib/article-review';
 import { query } from '@/lib/db';
-import { APPROVED, IN_REVIEW, IS_WRITER_DRAFT, WRITER_DRAFT } from '@/lib/drafts';
+import { APPROVED, IN_REVIEW, IS_WRITER_DRAFT, WRITER_DRAFT, isPostId } from '@/lib/drafts';
 import { toSlug } from '@/lib/slug';
 
 const ADMIN_PATH = '/admin/comicspell-secret-admin-9x7q';
@@ -38,6 +40,16 @@ export async function updateStatus(formData: FormData) {
 
   // The article's own page and every list it is in, and this admin page.
   revalidatePath('/', 'layout');
+}
+
+/** Checks one article now. Only one that waits for review is moved by the result. */
+export async function checkArticle(formData: FormData) {
+  await requireAdmin();
+  const postId = Number(formData.get('postId'));
+  if (!isPostId(postId)) return;
+  const reviewId = await startReview(postId, false);
+  if (reviewId !== null) after(() => runReview(reviewId, postId));
+  revalidatePath(ADMIN_PATH);
 }
 
 export async function savePost(formData: FormData): Promise<{ error?: string }> {

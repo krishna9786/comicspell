@@ -23,7 +23,7 @@ import { uploadImage } from '@/lib/upload-image';
 import { getEmbedVideoUrl } from '@/lib/video';
 import type { Post, WriterProfile } from '@/lib/types';
 
-export type SubmitResult = { error?: string; submitted?: 'draft' | 'review' };
+export type SubmitResult = { error?: string; submitted?: 'draft' | 'review'; checking?: boolean };
 
 interface WriteForUsPortalProps {
   initialPost?: Post | null;
@@ -219,6 +219,7 @@ export default function WriteForUsPortal({
 
   const [notice, setNotice] = useState<string>('');
   const [isSent, setIsSent] = useState(false);
+  const [isBeingChecked, setIsBeingChecked] = useState(false);
   const [isDraftSaved, setIsDraftSaved] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   // Set at once, unlike state, so a double click can't save the article twice.
@@ -1053,6 +1054,7 @@ export default function WriteForUsPortal({
         setCollageImages([]);
         setIsEditorExpanded(false);
         savedRangeRef.current = null;
+        setIsBeingChecked(Boolean(result.checking));
         setIsSent(true);
       }
     }
@@ -1101,10 +1103,11 @@ export default function WriteForUsPortal({
           <div className={`${styles.burst} flex h-56 w-56 items-center justify-center`}>
             <span className={`${styles.comic} -rotate-6 text-6xl text-black`}>Sent!</span>
           </div>
-          <h2 className="text-2xl font-extrabold text-white">Your article is with our editors</h2>
+          <h2 className="text-2xl font-extrabold text-white">{isBeingChecked ? 'Your article is being checked' : 'Your article is with our editors'}</h2>
           <p className="max-w-md text-sm leading-relaxed text-zinc-300">
-            They will check it for original writing and our rules. Once approved, it goes live and
-            shows on your profile.
+            {isBeingChecked
+              ? 'An automatic check is reading it now, which takes a few minutes. We will email you the result. If it is good, it goes live. If not, we tell you what to improve.'
+              : 'They will check it for original writing and our rules. Once approved, it goes live and shows on your profile.'}
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <button
