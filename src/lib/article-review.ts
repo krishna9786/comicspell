@@ -3,6 +3,7 @@ import { createClerkClient } from '@clerk/nextjs/server';
 import { revalidatePath } from 'next/cache';
 import sanitizeHtml from 'sanitize-html';
 import { checkText, sentencesToSearch, sharedPart } from '@/lib/article-rules';
+import { withoutParts } from '@/lib/article-parts';
 import { articlePath } from '@/lib/article-seo';
 import { cleanArticleHtml } from '@/lib/clean-article-html';
 import { query } from '@/lib/db';
@@ -102,8 +103,10 @@ async function review(reviewId: number, postId: number) {
   if (!post) return;
 
   // What readers will get, so nothing is judged that the page leaves out, or the reverse.
-  const html = cleanArticleHtml(post.content);
-  if (html.length > MAX_LENGTH) throw new Error('The article is too long to check');
+  const fullHtml = cleanArticleHtml(post.content);
+  // The words and links of the picture parts are other people's, so they don't count as the writer's.
+  const html = withoutParts(fullHtml);
+  if (fullHtml.length > MAX_LENGTH) throw new Error('The article is too long to check');
   const text = plainText(html);
 
   const check = checkText({ title: post.title, html, text });
@@ -116,7 +119,7 @@ async function review(reviewId: number, postId: number) {
     [postId]
   );
   const copyOf = others.rows.find(
-    (other) => sharedPart(text, plainText(cleanArticleHtml(other.content))) >= TOO_MUCH_SHARED
+    (other) => sharedPart(text, plainText(withoutParts(cleanArticleHtml(other.content)))) >= TOO_MUCH_SHARED
   );
   if (copyOf) {
     check.problems.push({
@@ -150,8 +153,9 @@ async function review(reviewId: number, postId: number) {
   if (cover.verdict === 'hold') {
     check.holds.push(...cover.findings.map((f) => `Cover: ${f.message}`));
   }
-  if (/<(img|video|audio|source|picture)\b/i.test(html)) {
-    check.holds.push('It has pictures or videos inside the text, which the check can’t look at.');
+  // An article with a picture part always waits, as its pictures and links need a look.
+  if (html !== fullHtml || /<(img|video|audio|source|picture)\b/i.test(html)) {
+    check.holds.push('It has pictures, videos or fan posts below or inside the text, which the check can’t look at.');
   }
 
   const { score, decision, report } = judge(check, coverFixes);

@@ -13,7 +13,6 @@ interface PreviewData {
   imageUrl: string;
   imageCredit: string;
   videoUrl: string;
-  collageImages: string[];
   createdAt: string;
 }
 
@@ -124,36 +123,6 @@ export default function ArticlePreviewPage() {
           className={`space-y-4 text-base leading-relaxed ${ARTICLE_HTML_STYLES}`}
           dangerouslySetInnerHTML={{ __html: sanitizeArticleHtml(formattedHtml) }}
         />
-
-        {post.collageImages && post.collageImages.length > 0 && (
-          <div className="my-5 p-4 rounded-2xl bg-[#141414] border border-zinc-800 space-y-2.5">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-orange-400">
-              Collage ({post.collageImages.length}/7)
-            </p>
-            <div
-              className={`grid ${
-                post.collageImages.length === 1
-                  ? 'grid-cols-1'
-                  : post.collageImages.length === 2 || post.collageImages.length === 4
-                  ? 'grid-cols-2'
-                  : 'grid-cols-2 sm:grid-cols-3'
-              } gap-3`}
-            >
-              {post.collageImages.slice(0, 7).map((src, idx) => (
-                <div
-                  key={idx}
-                  className="rounded-xl overflow-hidden border border-zinc-800 bg-black aspect-video"
-                >
-                  <img
-                    src={src}
-                    alt={`Collage ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
 
         {embedSrc && (
           <div className="pt-4 space-y-2">

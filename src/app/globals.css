@@ -19,3 +19,92 @@ body {
   color: #ffffff;
   font-family: Arial, Helvetica, sans-serif;
 }
+
+/* The picture parts of an article (lib/article-parts.ts): two columns of different
+   widths, so that big and small pictures sit side by side. */
+[data-part] {
+  margin-top: 2rem;
+}
+
+[data-part='fans'] h2 {
+  margin-bottom: 1rem;
+}
+
+[data-columns],
+[data-columns] > div {
+  display: flex;
+  gap: 0.625rem;
+}
+
+[data-columns] > div {
+  flex: 1 1 0;
+  flex-direction: column;
+  min-width: 0;
+}
+
+[data-columns] figure {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #27272a;
+  border-radius: 0.75rem;
+  background: #141414;
+}
+
+[data-columns] img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0;
+}
+
+[data-columns] figcaption {
+  font-size: 0.75rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Evens out what is left between the two columns by cropping a few pixels. */
+[data-part='collage'] figure {
+  flex: 1 0 auto;
+  display: flex;
+}
+
+[data-part='collage'] img {
+  min-height: 100%;
+  object-fit: cover;
+}
+
+[data-part='collage'] figcaption {
+  position: absolute;
+  right: 0.375rem;
+  bottom: 0.375rem;
+  max-width: calc(100% - 0.75rem);
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.375rem;
+  background: rgb(0 0 0 / 75%);
+  color: #e4e4e7;
+}
+
+[data-part='fans'] figure {
+  flex: 1 0 auto;
+}
+
+[data-part='fans'] figcaption {
+  padding: 0.625rem 0.75rem;
+  color: #a1a1aa;
+}
+
+[data-part='fans'] [data-columns='1'] {
+  max-width: 34rem;
+}
+
+/* Side by side, the text in a screenshot would be too small on a phone. */
+@media (max-width: 639px) {
+  [data-part='fans'] [data-columns] {
+    flex-direction: column;
+  }
+
+  [data-part='fans'] [data-columns] > div {
+    flex: none;
+  }
+}
