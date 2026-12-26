@@ -1,9 +1,10 @@
 import { notFound } from 'next/navigation';
 import ArticleBody from '@/components/article/ArticleBody';
 import ArticleView from '@/components/article/ArticleView';
+import ReadNext from '@/components/article/ReadNext';
 import { plainText } from '@/lib/article-seo';
 import { formatDate } from '@/lib/format-date';
-import { findAuthorSlug, findPublishedArticle, getFirstPage } from '@/lib/posts';
+import { findAuthorSlug, findPublishedArticle, getFirstPage, getNextArticles } from '@/lib/posts';
 import { repeatsText } from '@/lib/short-description';
 import { toSlug } from '@/lib/slug';
 
@@ -22,11 +23,16 @@ export default async function ArticlePage({ params }: Props) {
   if (!post) notFound();
 
   const author = post.author || 'Comicspell';
-  const authorSlug = (await findAuthorSlug(post.clerk_id)) || toSlug(author) || 'admin';
+  const [authorPage, nextArticles] = await Promise.all([
+    findAuthorSlug(post.clerk_id),
+    getNextArticles(post),
+  ]);
+  const authorSlug = authorPage || toSlug(author) || 'admin';
 
   return (
     <ArticleView
       key={post.id}
+      readNext={<ReadNext articles={nextArticles} />}
       article={{
         slug: post.slug,
         title: post.title,

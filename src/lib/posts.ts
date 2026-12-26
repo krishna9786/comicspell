@@ -118,6 +118,28 @@ export const findPublishedArticle = cache(
     )
 );
 
+export type NextArticle = Pick<PublishedArticle, 'id' | 'slug' | 'title' | 'category' | 'image_url'>;
+
+const NEXT_ARTICLES = 3;
+
+/**
+ * What to read after an article: its category first, then the rest. Each goes on with the
+ * next older one and starts over at the newest, so that every article gets recommended.
+ */
+export async function getNextArticles(
+  { id, category }: Pick<PublishedArticle, 'id' | 'category'>
+): Promise<NextArticle[]> {
+  const res = await query(
+    `SELECT id, slug, title, category, image_url
+     FROM posts
+     WHERE LOWER(status) = 'published' AND id <> $1
+     ORDER BY COALESCE(${slugOf('category')} = ANY($2), FALSE) DESC, id < $1 DESC, id DESC
+     LIMIT $3`,
+    [id, category ? categoryNames(category) : [], NEXT_ARTICLES]
+  );
+  return res.rows;
+}
+
 /** The address of the profile page of an article's writer. */
 export const findAuthorSlug = cache(async (clerkId: string) => {
   try {
