@@ -46,9 +46,12 @@ export interface ArticleDetails {
 /** An article with its buttons and comments. The text itself is the children. */
 export default function ArticleView({
   article,
+  readNext,
   children,
 }: {
   article: ArticleDetails;
+  /** Shown between the article and its comments. */
+  readNext: React.ReactNode;
   children: React.ReactNode;
 }) {
   const { slug } = article;
@@ -345,6 +348,8 @@ export default function ArticleView({
               </div>
               <ShareRow url={shareUrl} title={article.title} />
             </div>
+
+            {readNext}
 
             <div id="comments-hub" className="relative py-4">
               <div className="absolute inset-0 flex items-center" aria-hidden="true">
